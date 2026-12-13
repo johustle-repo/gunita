@@ -1,0 +1,356 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ tokens */
+
+:root {
+  --ink: #1d232d;
+  --ink-soft: #4a5260;
+  --paper: #ffffff;
+  --paper-warm: #faf8f4;
+  --line: #d9dde3;
+  --accent: #4d6788;
+  --accent-ink: #ffffff;
+  --focus: #1f6feb;
+}
+
+/* Theme: Gunita (brand: the logo's teal on its cream) */
+[data-theme="gunita"] {
+  --ink: #102a2f;
+  --ink-soft: #465a5d;
+  --paper: #fbf8f5;
+  --paper-warm: #f2ece8;
+  --line: #e2d9d2;
+  --accent: #09414c;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Asul */
+[data-theme="asul"] {
+  --ink: #1d232d;
+  --ink-soft: #4a5260;
+  --paper: #ffffff;
+  --paper-warm: #f7f8fa;
+  --line: #d6dbe2;
+  --accent: #4d6788;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Sampaguita */
+[data-theme="sampaguita"] {
+  --ink: #23271f;
+  --ink-soft: #545a4c;
+  --paper: #fdfbf6;
+  --paper-warm: #f6f1e6;
+  --line: #e1dccd;
+  --accent: #5a7051;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Rosas */
+[data-theme="rosas"] {
+  --ink: #2a1f22;
+  --ink-soft: #5e4a4f;
+  --paper: #fffbfa;
+  --paper-warm: #f8eeec;
+  --line: #ead9d7;
+  --accent: #a14559;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Ube */
+[data-theme="ube"] {
+  --ink: #241f2e;
+  --ink-soft: #55506a;
+  --paper: #fcfbff;
+  --paper-warm: #f1edf8;
+  --line: #e0d9ec;
+  --accent: #6a4d9c;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Dagat */
+[data-theme="dagat"] {
+  --ink: #142628;
+  --ink-soft: #44605f;
+  --paper: #fbfdfd;
+  --paper-warm: #eaf3f3;
+  --line: #d2e3e2;
+  --accent: #1d6b6e;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Mangga */
+[data-theme="mangga"] {
+  --ink: #2b2416;
+  --ink-soft: #5c5140;
+  --paper: #fffdf7;
+  --paper-warm: #fbf3de;
+  --line: #ecdfbd;
+  --accent: #955c00;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Tisa */
+[data-theme="tisa"] {
+  --ink: #2b1d17;
+  --ink-soft: #5f493e;
+  --paper: #fffaf6;
+  --paper-warm: #f6ebe2;
+  --line: #e8d6c9;
+  --accent: #a2462a;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Pilak */
+[data-theme="pilak"] {
+  --ink: #141414;
+  --ink-soft: #4d4d4d;
+  --paper: #ffffff;
+  --paper-warm: #f4f4f4;
+  --line: #dedede;
+  --accent: #333333;
+  --accent-ink: #ffffff;
+}
+
+/* Theme: Gabi */
+[data-theme="gabi"] {
+  --ink: #f2ede3;
+  --ink-soft: #c9c2b4;
+  --paper: #141a24;
+  --paper-warm: #1b2230;
+  --line: #313a4a;
+  --accent: #d7b46a;
+  --accent-ink: #141a24;
+  --weave-strength: 0.09;
+  color-scheme: dark;
+}
+
+/* Theme: Kape */
+[data-theme="kape"] {
+  --ink: #f3e9df;
+  --ink-soft: #cbb9a8;
+  --paper: #1d1714;
+  --paper-warm: #261e1a;
+  --line: #3b302a;
+  --accent: #d9a066;
+  --accent-ink: #1d1714;
+  --weave-strength: 0.09;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-paper: var(--paper);
+  --color-paper-warm: var(--paper-warm);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --font-sans: var(--ff-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--ff-display), ui-serif, Georgia, serif;
+  --font-script: var(--ff-script), cursive;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ff-body), ui-sans-serif, system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ invitation */
+
+/*
+ * Gunita's own visual language (original; not based on any reference site):
+ * - banig weave: a woven-mat pattern drawn as a CSS mask in the theme accent,
+ * - woven-diamond bands as dividers,
+ * - arch frames (church and capiz-window arches) for photos,
+ * - outlined section numerals and a round RSVP seal.
+ */
+.inv-texture,
+.inv-weave {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--paper-warm);
+}
+.inv-texture::before,
+.inv-weave::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--accent);
+  opacity: var(--weave-strength, 0.07);
+  -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><rect x='1' y='3' width='11' height='4' rx='1'/><rect x='15' y='17' width='11' height='4' rx='1'/><rect x='3' y='15' width='4' height='11' rx='1'/><rect x='17' y='1' width='4' height='11' rx='1'/></svg>");
+  mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><rect x='1' y='3' width='11' height='4' rx='1'/><rect x='15' y='17' width='11' height='4' rx='1'/><rect x='3' y='15' width='4' height='11' rx='1'/><rect x='17' y='1' width='4' height='11' rx='1'/></svg>");
+  -webkit-mask-size: 28px 28px;
+  mask-size: 28px 28px;
+}
+
+/* Woven-diamond divider band. */
+.inv-band {
+  height: 12px;
+  background-color: var(--accent);
+  opacity: 0.6;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12'><path d='M12 1 18 6 12 11 6 6Z'/><circle cx='0' cy='6' r='1.4'/><circle cx='24' cy='6' r='1.4'/></svg>") repeat-x center / 24px 12px;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='12'><path d='M12 1 18 6 12 11 6 6Z'/><circle cx='0' cy='6' r='1.4'/><circle cx='24' cy='6' r='1.4'/></svg>") repeat-x center / 24px 12px;
+}
+
+/* Arch frame: rounded top like a church or capiz window, with an offset outline. */
+.inv-arch {
+  border-radius: 999px 999px 1.25rem 1.25rem;
+}
+.inv-arch-outline {
+  position: relative;
+}
+.inv-arch-outline::after {
+  content: "";
+  position: absolute;
+  inset: -0.75rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 55%, transparent);
+  border-radius: 999px 999px 1.75rem 1.75rem;
+  pointer-events: none;
+}
+
+/* Outlined section numerals. */
+.inv-num {
+  font-family: var(--ff-display), Georgia, serif;
+  font-size: clamp(3rem, 7vw, 4.75rem);
+  line-height: 0.8;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in oklab, var(--accent) 75%, transparent);
+  font-variant-numeric: lining-nums;
+}
+
+/* The RSVP seal's circling text. */
+@keyframes inv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.inv-seal-ring {
+  animation: inv-spin 24s linear infinite;
+}
+
+.inv-eyebrow {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.inv-names {
+  letter-spacing: 0.06em;
+}
+
+.inv-link {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1.5px;
+}
+.inv-link:hover {
+  text-decoration-style: solid;
+}
+
+.inv-divider {
+  height: 1px;
+  background: var(--line);
+}
+
+/* One screen per scroll: the page settles at the start of each section.
+   "proximity" (not "mandatory") so long sections such as a big entourage can
+   still be read top to bottom without being pulled away mid-section. */
+html:has(.inv-root) {
+  scroll-behavior: smooth;
+  scroll-snap-type: y proximity;
+}
+
+/* Snapping moves the page on its own; skip it for people who reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+  html:has(.inv-root) {
+    scroll-snap-type: none;
+  }
+}
+
+dialog.inv-modal {
+  border: 0;
+  padding: 0;
+  border-radius: 1rem;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  background: var(--paper);
+  color: var(--ink);
+}
+dialog.inv-modal::backdrop {
+  background: rgba(10, 14, 22, 0.55);
+}
+
+/* Slow zoom on cover photos in the slideshow (disabled by reduce-motion above). */
+@keyframes inv-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+.inv-kenburns {
+  animation: inv-kenburns 9s ease-out forwards;
+}
+
+/* OpenStreetMap pin (Leaflet divIcon): no default white box. */
+.inv-map-pin {
+  background: none;
+  border: 0;
+}
+.leaflet-container {
+  font-family: inherit;
+}
+
+/* Sections sheet: slides up from the bottom on phones and tablets. */
+dialog.inv-sheet {
+  margin: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  border: 0;
+  padding: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+dialog.inv-sheet::backdrop {
+  background: rgba(10, 14, 22, 0.45);
+}
+dialog.inv-sheet[open] {
+  animation: inv-sheet-in 220ms ease-out;
+}
+@keyframes inv-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}

@@ -1,0 +1,514 @@
+import type { AttireGroup, EntourageGroup, Photo, PublicInvitation, SectionOf } from "@/lib/invitation/schema";
+import { parseEmphasis } from "@/lib/invitation/emphasis";
+import { fill, type GuestLabels } from "@/lib/invitation/labels";
+import {
+  dateParts,
+  eventEnd,
+  eventInstant,
+  formatLongDate,
+  formatShortDate,
+  formatTime,
+  zoneLabel,
+} from "@/lib/invitation/time";
+import { MonogramSeal, RsvpButton } from "./InvitationShell";
+import { AddToCalendar, CopyText, Countdown } from "./widgets";
+import { LazyOsmMap } from "@/components/maps/LazyOsmMap";
+import { directionLinks, venuePin } from "@/lib/invitation/maps";
+
+export type SectionContext = {
+  invitation: PublicInvitation;
+  labels: GuestLabels;
+  photos: Map<string, Photo>;
+  /** "01", "02"… per screen id, and alternating background tones. */
+  numbers: Map<string, string>;
+  tones: Map<string, "paper" | "warm">;
+  initials: string;
+};
+
+// ------------------------------------------------------------------ helpers
+
+/** Plain text with paragraph/line breaks and *script emphasis*. Never HTML. */
+export function RichText({ text, className }: { text: string; className?: string }) {
+  const paragraphs = text.split(/\n{2,}/);
+  return (
+    <div className={className}>
+      {paragraphs.map((paragraph, p) => (
+        <p key={p} className={p > 0 ? "mt-4" : undefined}>
+          {paragraph.split("\n").map((line, l) => (
+            <span key={l}>
+              {l > 0 ? <br /> : null}
+              {parseEmphasis(line).map((segment, s) =>
+                segment.emphasis ? (
+                  <em key={s} className="font-script px-0.5 text-[1.45em] leading-none text-accent not-italic">
+                    {segment.text}
+                  </em>
+                ) : (
+                  <span key={s}>{segment.text}</span>
+                ),
+              )}
+            </span>
+          ))}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function PhotoImg({ photo, className }: { photo: Photo; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={photo.url}
+      alt={photo.alt}
+      loading="lazy"
+      decoding="async"
+      className={className}
+      style={{ objectPosition: `${photo.focalX}% ${photo.focalY}%` }}
+    />
+  );
+}
+
+/**
+ * One screen of the invitation: an outlined number, a left-aligned title, an
+ * optional arched photo beside it, and a woven band underneath.
+ */
+function SectionFrame({
+  id,
+  ctx,
+  title,
+  eyebrow,
+  photo,
+  hideTitle = false,
+  children,
+}: {
+  id: string;
+  ctx: SectionContext;
+  title: string;
+  eyebrow?: string;
+  photo?: Photo;
+  hideTitle?: boolean;
+  children: React.ReactNode;
+}) {
+  const number = ctx.numbers.get(id);
+  const tone = ctx.tones.get(id) === "warm" ? "inv-weave" : "bg-paper";
+  return (
+    <section
+      id={id}
+      data-section
+      aria-labelledby={`${id}-h`}
+      // One screen per section, scrolling settles at each start (see .inv-root).
+      className={`flex min-h-svh snap-start flex-col justify-center px-6 pt-24 pb-20 sm:px-10 ${tone}`}
+    >
+      <div className="mx-auto w-full max-w-4xl">
+        {hideTitle ? (
+          <h2 id={`${id}-h`} tabIndex={-1} className="sr-only">
+            {title}
+          </h2>
+        ) : (
+          <div className="mb-10 flex items-end justify-between gap-6">
+            <div className="flex items-end gap-4 sm:gap-6">
+              {number ? (
+                <span aria-hidden className="inv-num">
+                  {number}
+                </span>
+              ) : null}
+              <div className="pb-1">
+                {eyebrow ? <p className="text-xs font-medium tracking-[0.28em] text-accent uppercase">{eyebrow}</p> : null}
+                <h2 id={`${id}-h`} tabIndex={-1} className="font-display text-4xl leading-tight font-medium outline-none sm:text-5xl">
+                  {title}
+                </h2>
+              </div>
+            </div>
+            {photo ? (
+              <div className="inv-arch-outline hidden shrink-0 sm:block">
+                <PhotoImg photo={photo} className="inv-arch h-36 w-28 object-cover sm:h-44 sm:w-36" />
+              </div>
+            ) : null}
+          </div>
+        )}
+        {hideTitle ? null : <div aria-hidden className="inv-band mb-12 w-full max-w-[14rem]" />}
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const sectionPhoto = (ctx: SectionContext, id?: string) => (id ? ctx.photos.get(id) : undefined);
+
+const pill =
+  "inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-4 py-2 text-sm hover:border-accent hover:text-accent";
+
+// ------------------------------------------------------------------ welcome: save the date
+
+export function WelcomeSection({ section, ctx }: { section: SectionOf<"welcome">; ctx: SectionContext }) {
+  const { invitation: inv, labels } = ctx;
+  const start = eventInstant(inv.eventDate, inv.startTime, inv.timezone);
+  const end = eventEnd(inv.eventDate, inv.startTime, inv.endTime, inv.timezone);
+  const parts = dateParts(inv.eventDate, inv.timezone, inv.locale);
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} eyebrow={labels.saveTheDate} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      <div className="grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14">
+        {/* Calendar leaf */}
+        <div className="mx-auto w-56 overflow-hidden rounded-2xl border border-line bg-paper text-center shadow-[0_20px_40px_-25px_rgba(0,0,0,0.4)]">
+          <p className="bg-accent py-2.5 text-sm font-medium tracking-[0.25em] text-accent-ink uppercase">{parts.month}</p>
+          <p className="font-display pt-4 text-[5.5rem] leading-none">{parts.day}</p>
+          <p className="pt-2 text-sm tracking-[0.2em] text-ink-soft uppercase">{parts.weekday}</p>
+          <p className="pt-1 pb-5 text-sm text-ink-soft">{parts.year}</p>
+        </div>
+        <div className="text-center md:text-left">
+          <p className="font-script text-4xl text-accent sm:text-5xl">{labels.youreInvited}</p>
+          <p className="font-display mt-3 text-2xl">
+            {formatTime(inv.eventDate, inv.startTime, inv.timezone, inv.locale)}
+            {inv.endTime ? ` – ${formatTime(inv.eventDate, inv.endTime, inv.timezone, inv.locale)}` : ""}
+          </p>
+          {inv.venueName ? <p className="mt-1 text-lg text-ink-soft">{inv.venueName}</p> : null}
+          <div className="mt-8 flex justify-center md:justify-start">
+            <Countdown startMs={start.toMillis()} endMs={end.toMillis()} labels={labels} />
+          </div>
+          <div className="mt-8 flex flex-col items-center gap-3 md:items-start">
+            <RsvpButton id="rsvp-inline" />
+            {inv.rsvp.enabled && inv.rsvp.deadline ? (
+              <p className="text-sm text-ink-soft">
+                {fill(labels.rsvpBy, { date: formatShortDate(inv.rsvp.deadline, inv.timezone, inv.locale) })}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ schedule: timeline
+
+export function ScheduleSection({ section, ctx }: { section: SectionOf<"schedule">; ctx: SectionContext }) {
+  const { invitation: inv, labels } = ctx;
+  const items = section.content.items;
+  if (items.length === 0) return null;
+  const dates = [...new Set(items.map((item) => item.date))].sort();
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      {dates.map((date) => (
+        <div key={date} className="mb-12 last:mb-0">
+          {dates.length > 1 || date !== inv.eventDate ? (
+            <p className="mb-6 inline-block rounded-full bg-paper-warm px-4 py-1.5 text-sm tracking-[0.06em]">
+              {formatLongDate(date, inv.timezone, inv.locale)}
+            </p>
+          ) : null}
+          <ol className="relative ml-2 border-l border-accent/35 sm:ml-36">
+            {items
+              .filter((item) => item.date === date)
+              .map((item) => (
+                <li key={item.id} className="relative pb-10 pl-8 last:pb-0">
+                  <span aria-hidden className="absolute top-2 -left-[7px] h-3.5 w-3.5 rotate-45 border border-accent bg-paper" />
+                  <p className="font-display text-lg text-accent tabular-nums sm:absolute sm:top-0 sm:-left-36 sm:w-28 sm:text-right sm:text-xl">
+                    {formatTime(item.date, item.startTime, inv.timezone, inv.locale)}
+                    {item.endTime ? (
+                      <span className="block text-sm text-ink-soft">
+                        {labels.to} {formatTime(item.date, item.endTime, inv.timezone, inv.locale)}
+                      </span>
+                    ) : null}
+                  </p>
+                  <div className="mt-2 rounded-2xl border border-line bg-paper p-5 sm:mt-0">
+                    <h3 className="font-display text-2xl">
+                      {item.icon ? <span aria-hidden className="mr-2 text-xl">{item.icon}</span> : null}
+                      {item.label}
+                    </h3>
+                    {item.description ? <RichText text={item.description} className="mt-2 leading-relaxed text-ink-soft" /> : null}
+                    {item.venueName || item.address ? (
+                      <p className="mt-3 flex items-start gap-1.5 text-sm">
+                        <svg aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                          <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+                          <circle cx="12" cy="9.5" r="2.5" />
+                        </svg>
+                        {[item.venueName, item.address].filter(Boolean).join(", ")}
+                      </p>
+                    ) : null}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <AddToCalendar
+                        labels={labels}
+                        summaryClassName={pill}
+                        event={{
+                          uid: `${inv.publicId}-${item.id}`,
+                          title: `${item.label} — ${inv.hostNames}`,
+                          date: item.date,
+                          startTime: item.startTime,
+                          endTime: item.endTime,
+                          timezone: inv.timezone,
+                          location: [item.venueName, item.address].filter(Boolean).join(", ") || undefined,
+                        }}
+                      />
+                      {item.directionsUrl ? (
+                        <a href={item.directionsUrl} target="_blank" rel="noopener noreferrer" className={pill}>
+                          {labels.directions}
+                        </a>
+                      ) : null}
+                      {item.lodgingUrl ? (
+                        <a href={item.lodgingUrl} target="_blank" rel="noopener noreferrer" className={pill}>
+                          {labels.whereToStay}
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              ))}
+          </ol>
+        </div>
+      ))}
+      <p className="mt-10 text-xs text-ink-soft">
+        {fill(labels.timesShownIn, { zone: `${inv.timezone.replace("_", " ")} (${zoneLabel(inv.eventDate, inv.startTime, inv.timezone)})` })}
+      </p>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ entourage: cards
+
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="flex items-center justify-center gap-2 text-[0.72rem] font-semibold tracking-[0.26em] text-accent uppercase">
+      <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-accent/70" />
+      {children}
+      <span aria-hidden className="h-1.5 w-1.5 rotate-45 bg-accent/70" />
+    </h3>
+  );
+}
+
+function EntourageGroupView({ group }: { group: EntourageGroup }) {
+  const rows = group.rows.filter((row) => row.left || row.right);
+  if (rows.length === 0) return null;
+  return (
+    <div className={`rounded-2xl border border-line bg-paper p-6 text-center ${group.width === "half" ? "" : "sm:col-span-2"}`}>
+      <GroupLabel>{group.title}</GroupLabel>
+      <ul className={`mt-4 ${group.layout === "pairs" ? "space-y-3" : "space-y-1.5"}`}>
+        {rows.map((row) =>
+          group.layout === "pairs" ? (
+            <li key={row.id}>
+              {row.label ? (
+                <span className="mb-1 inline-block rounded-full bg-paper-warm px-2.5 py-0.5 text-[0.7rem] tracking-[0.14em] text-ink-soft uppercase">
+                  {row.label}
+                </span>
+              ) : null}
+              <p className="font-display text-lg">
+                {[row.left, row.right].filter(Boolean).join(" & ")}
+              </p>
+            </li>
+          ) : (
+            <li key={row.id} className="font-display text-lg">
+              {row.left}
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+export function EntourageSection({ section, ctx }: { section: SectionOf<"entourage">; ctx: SectionContext }) {
+  if (section.content.groups.every((g) => g.rows.length === 0)) return null;
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {section.content.groups.map((group) => (
+          <EntourageGroupView key={group.id} group={group} />
+        ))}
+      </div>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ attire: palette cards
+
+function AttireGroupView({ group, photo }: { group: AttireGroup; photo?: Photo }) {
+  return (
+    <div className="flex flex-col rounded-2xl border border-line bg-paper p-6">
+      <p className="font-display text-2xl">{group.label}</p>
+      {group.dressCode ? (
+        <p className="mt-2 self-start rounded-full bg-paper-warm px-3 py-1 text-xs tracking-[0.1em] text-ink-soft uppercase">{group.dressCode}</p>
+      ) : null}
+      {group.note ? <RichText text={group.note} className="mt-3 text-sm leading-relaxed text-ink-soft" /> : null}
+      {group.colors.length > 0 ? (
+        <>
+          <div aria-hidden className="mt-5 flex">
+            {group.colors.map((color, i) => (
+              <span
+                key={color.name + color.hex}
+                className={`h-12 w-12 rounded-full border-2 border-paper shadow-[0_0_0_1px_rgba(0,0,0,0.06)] ${i > 0 ? "-ml-3" : ""}`}
+                style={{ backgroundColor: color.hex }}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-ink-soft">{group.colors.map((c) => c.name).join(" · ")}</p>
+        </>
+      ) : null}
+      {photo ? <PhotoImg photo={photo} className="mt-5 max-h-64 w-full rounded-xl object-contain" /> : null}
+    </div>
+  );
+}
+
+export function AttireSection({ section, ctx }: { section: SectionOf<"attire">; ctx: SectionContext }) {
+  const { intro, groups } = section.content;
+  if (!intro && groups.length === 0) return null;
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      {intro ? <RichText text={intro} className="max-w-xl text-lg leading-relaxed" /> : null}
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        {groups.map((group) => (
+          <AttireGroupView key={group.id} group={group} photo={group.photoId ? ctx.photos.get(group.photoId) : undefined} />
+        ))}
+      </div>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ before you go: note cards
+
+export function FaqSection({ section, ctx }: { section: SectionOf<"faq">; ctx: SectionContext }) {
+  const items = section.content.items;
+  if (items.length === 0) return null;
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {items.map((item) => (
+          <li key={item.id} className="flex gap-4 rounded-2xl border border-line bg-paper p-5 leading-relaxed">
+            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper-warm text-xl">
+              {item.icon ?? "✦"}
+            </span>
+            <div>
+              {item.question ? <p className="font-semibold">{item.question}</p> : null}
+              <RichText text={item.answer} className="text-ink-soft" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ location + map
+
+/** Id of the separate map screen that follows a Location section. */
+export const mapsScreenId = (sectionId: string) => `${sectionId}-maps`;
+
+/** Whether a Location section has maps to show on their own screen. */
+export function hasMapsScreen(section: SectionOf<"map">, inv: PublicInvitation): boolean {
+  return Boolean(section.content.mapPhotoId) || (Boolean(venuePin(inv)) && (section.content.showMap ?? true));
+}
+
+/**
+ * Location is two screens: the venue details with direction buttons, then the
+ * maps (OpenStreetMap and/or the host's map image) on a screen of their own.
+ */
+export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: SectionContext }) {
+  const { invitation: inv, labels, photos } = ctx;
+  const mapPhoto = section.content.mapPhotoId ? photos.get(section.content.mapPhotoId) : undefined;
+  const pin = venuePin(inv);
+  const showMap = Boolean(pin) && (section.content.showMap ?? true);
+  const directions = section.content.directionsUrl || inv.mapUrl;
+  if (!mapPhoto && !directions && !inv.venueAddress && !section.content.note && !pin) return null;
+  const links = pin ? directionLinks(pin) : null;
+  const place = inv.venueName || inv.venueAddress || inv.hostNames;
+  const mapsScreen = showMap || Boolean(mapPhoto);
+  return (
+    <>
+      <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+        <div className="rounded-3xl border border-line bg-paper p-6 sm:p-8">
+          <div className="flex items-start gap-4">
+            <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+                <circle cx="12" cy="9.5" r="2.5" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              {inv.venueName ? <p className="font-display text-2xl">{inv.venueName}</p> : null}
+              {inv.venueAddress ? <p className="mt-1 text-ink-soft">{inv.venueAddress}</p> : null}
+            </div>
+          </div>
+          {section.content.note ? <RichText text={section.content.note} className="mt-6 max-w-xl leading-relaxed" /> : null}
+          {links ? (
+            <div className="mt-6">
+              <p className="text-sm text-ink-soft">{labels.getDirections}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  ["Google Maps", links.google],
+                  ["Waze", links.waze],
+                  ["OpenStreetMap", links.osm],
+                ].map(([name, href]) => (
+                  <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={pill}>
+                    {name}
+                  </a>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div className="mt-6 flex flex-wrap items-start gap-x-8 gap-y-3">
+            {directions && !links ? (
+              <a href={directions} target="_blank" rel="noopener noreferrer" className="inv-link">
+                {labels.openMap}
+              </a>
+            ) : null}
+            {inv.venueAddress ? <CopyText text={inv.venueAddress} labels={labels} /> : null}
+            {mapsScreen ? (
+              <a href={`#${mapsScreenId(section.id)}`} className="inv-link">
+                {labels.seeMap} ↓
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </SectionFrame>
+
+      {mapsScreen ? (
+        <SectionFrame id={mapsScreenId(section.id)} ctx={ctx} title={labels.mapTitle} eyebrow={section.title}>
+          <div className="flex flex-col gap-6">
+            {showMap && pin ? (
+              <LazyOsmMap
+                point={pin}
+                label={fill(labels.mapOf, { place })}
+                className={mapPhoto ? "h-[40svh] min-h-64" : "h-[56svh] min-h-72"}
+              />
+            ) : null}
+            {mapPhoto ? (
+              <PhotoImg
+                photo={mapPhoto}
+                className={`mx-auto w-full rounded-2xl object-contain ${showMap ? "max-h-[24svh]" : "max-h-[56svh]"}`}
+              />
+            ) : null}
+          </div>
+        </SectionFrame>
+      ) : null}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ gift: quote card
+
+export function GiftSection({ section, ctx }: { section: SectionOf<"gift">; ctx: SectionContext }) {
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      <figure className="relative rounded-3xl border border-line bg-paper px-8 pt-14 pb-10 sm:px-14">
+        <span aria-hidden className="font-display absolute -top-6 left-8 text-8xl leading-none text-accent">
+          “
+        </span>
+        <RichText text={section.content.message} className="text-xl leading-relaxed" />
+      </figure>
+    </SectionFrame>
+  );
+}
+
+// ------------------------------------------------------------------ closing: monogram seal
+
+export function ClosingSection({ section, ctx }: { section: SectionOf<"closing">; ctx: SectionContext }) {
+  const { signoff, names, message, ornament } = section.content;
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} hideTitle>
+      <div className="flex flex-col items-center text-center">
+        <MonogramSeal initials={ctx.initials} size="lg" />
+        {message ? <RichText text={message} className="mt-10 max-w-lg text-xl leading-relaxed" /> : null}
+        {signoff ? <p className="mt-10 text-sm tracking-[0.25em] text-ink-soft uppercase">{signoff}</p> : null}
+        {names ? <p className="font-display mt-3 text-4xl leading-tight italic sm:text-5xl">{names}</p> : null}
+        {ornament ? <div aria-hidden className="inv-band mt-12 w-56" /> : null}
+      </div>
+    </SectionFrame>
+  );
+}

@@ -1,0 +1,25 @@
+{
+  "name": "gunita/api",
+  "description": "Gunita backend API (runs on Hostinger shared hosting: PHP + MySQL/MariaDB)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo": "*",
+    "ext-json": "*",
+    "ext-gd": "*",
+    "opis/json-schema": "^2.4",
+    "phpmailer/phpmailer": "^7.5"
+  },
+  "autoload": {
+    "classmap": [
+      "src/"
+    ]
+  },
+  "config": {
+    "platform": {
+      "php": "8.2.0"
+    },
+    "optimize-autoloader": true
+  }
+}

@@ -1,0 +1,21 @@
+# Upload the whole api/ folder to the folder your API (sub)domain serves, e.g.
+# public_html/api. Everything is routed to public/index.php; source, vendor,
+# schema and config files are never served directly.
+#
+# On Hostinger, keep config.php OUTSIDE public_html and point to it:
+# SetEnv GUNITA_CONFIG /home/<your-user>/gunita-config.php
+
+Options -Indexes
+RewriteEngine On
+
+# Uploaded photos are served as static files; everything else goes to the API.
+RewriteRule ^uploads/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$ - [L]
+RewriteRule ^public/index\.php$ - [L]
+RewriteRule ^ public/index.php [L,QSA]
+
+<FilesMatch "\.(php|sql|json|lock|md|dist|example|htaccess)$">
+  Require all denied
+</FilesMatch>
+<Files "index.php">
+  Require all granted
+</Files>

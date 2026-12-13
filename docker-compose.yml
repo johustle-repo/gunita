@@ -1,0 +1,45 @@
+# Local backend matching Hostinger Premium: PHP API + MariaDB, plus a mail
+# catcher for magic-link emails (open http://localhost:8025).
+#   docker compose up -d --build
+#   docker compose run --rm api composer install
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: gunita
+      MARIADB_USER: gunita
+      MARIADB_PASSWORD: gunita-dev
+      MARIADB_ROOT_PASSWORD: root-dev
+    ports: ["3307:3306"]
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./api/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      retries: 30
+
+  api:
+    build: { context: ., dockerfile: docker/api.Dockerfile }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      GUNITA_CONFIG: /etc/gunita/config.php
+      GUNITA_API_SECRET: dev-secret
+      SITE_URL: http://localhost:3000
+      UPLOADS_BASE_URL: http://localhost:8080/uploads
+    # Optional real SMTP for local testing; see .env.docker.example.
+    env_file:
+      - path: .env.docker
+        required: false
+    ports: ["8080:80"]
+    volumes:
+      - ./api:/var/www/html
+      - ./docker/api-config.php:/etc/gunita/config.php:ro
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+volumes:
+  db-data:
