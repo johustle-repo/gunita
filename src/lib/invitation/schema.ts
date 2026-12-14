@@ -107,7 +107,10 @@ function build(mode: SchemaMode) {
     dressCode: short.optional(),
     note: long.optional(),
     colors: z.array(z.object({ name: reqShort, hex: hexColor })).max(12),
+    /** Older single reference image; new samples go in photoIds. */
     photoId: itemId.optional(),
+    /** Dress samples shown in the group's card. */
+    photoIds: z.array(itemId).max(6).optional(),
   });
 
   const faqItem = z.object({
@@ -243,3 +246,8 @@ export type EntourageGroup = z.infer<typeof publish.entourageGroup>;
 export type AttireGroup = z.infer<typeof publish.attireGroup>;
 export type FaqItem = z.infer<typeof publish.faqItem>;
 export type Photo = z.infer<typeof publish.photo>;
+
+/** Dress samples of an attire group, the older single image first. */
+export function attirePhotoIds(group: Pick<AttireGroup, "photoId" | "photoIds">): string[] {
+  return [...new Set([group.photoId, ...(group.photoIds ?? [])].filter((id): id is string => !!id))];
+}

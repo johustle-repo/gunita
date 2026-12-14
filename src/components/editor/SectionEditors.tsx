@@ -1,11 +1,18 @@
 "use client";
 
-import type { Photo, Section, SectionOf } from "@/lib/invitation/schema";
+import { useRef, useState } from "react";
+import { attirePhotoIds, type AttireGroup, type Photo, type Section, type SectionOf } from "@/lib/invitation/schema";
+import { shadesOf } from "@/lib/invitation/shades";
 import { itemId } from "@/lib/invitation/template";
 import { AddButton, DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
 
 type Update<T extends Section["type"]> = (content: SectionOf<T>["content"]) => void;
-type Ctx = { photos: Photo[]; eventDate?: string };
+type Ctx = {
+  photos: Photo[];
+  eventDate?: string;
+  /** Uploads a photo and adds it to an attire group of this section. */
+  addAttireSample?: (groupId: string, file: File) => Promise<void>;
+};
 
 const card = "rounded-xl border border-line bg-white p-4";
 
@@ -153,6 +160,121 @@ function EntourageEditor({ section, update }: { section: SectionOf<"entourage">;
 
 // ------------------------------------------------------------------ attire
 
+const MAX_SAMPLES = 6;
+
+/** The palette guests will see: the chosen color among its lighter and darker shades. */
+function ShadeStrip({ hex }: { hex: string }) {
+  return (
+    <div aria-hidden className="flex h-5 overflow-hidden rounded-full border border-line">
+      {shadesOf(hex).map((shade) => (
+        <span key={shade.hex} className={`flex-1 ${shade.isBase ? "ring-2 ring-ink ring-inset" : ""}`} style={{ backgroundColor: shade.hex }} />
+      ))}
+    </div>
+  );
+}
+
+/** Dress samples of one attire group: upload new ones, add existing photos, remove. */
+function AttireSamples({ group, ctx, onChange }: { group: AttireGroup; ctx: Ctx; onChange: (ids: string[]) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const ids = attirePhotoIds(group);
+  const byId = new Map(ctx.photos.map((p) => [p.id, p]));
+  const samples = ids.map((id) => byId.get(id)).filter((p): p is Photo => !!p);
+  const room = MAX_SAMPLES - samples.length;
+  const inputId = `${group.id}-samples`;
+
+  async function upload(files: FileList | null) {
+    if (!files || !ctx.addAttireSample) return;
+    setError(null);
+    const list = [...files].slice(0, Math.max(0, room));
+    if (list.length < files.length) setError(`Up to ${MAX_SAMPLES} samples per group.`);
+    for (const file of list) {
+      setUploading((n) => n + 1);
+      try {
+        await ctx.addAttireSample(group.id, file);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Upload failed.");
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  const others = ctx.photos.filter((p) => !ids.includes(p.id));
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-medium">Dress samples</p>
+      <p className="text-xs text-ink-soft">Photos or sketches of outfits guests can wear. Shown in this group&rsquo;s card.</p>
+      {samples.length > 0 ? (
+        <ul className="mt-2 grid grid-cols-3 gap-2">
+          {samples.map((photo, k) => (
+            <li key={photo.id} className="relative aspect-[3/4] overflow-hidden rounded-lg border border-line bg-paper-warm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo.url} alt={photo.alt || `Sample ${k + 1}`} className="h-full w-full object-contain" />
+              <button
+                type="button"
+                onClick={() => onChange(ids.filter((id) => id !== photo.id))}
+                aria-label={`Remove sample ${k + 1} from this group`}
+                title="Remove from this group (the photo stays in the Photos tab)"
+                className="absolute top-1 right-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75"
+              >
+                <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {room > 0 ? (
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {ctx.addAttireSample ? (
+            <>
+              <input
+                ref={inputRef}
+                id={inputId}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="sr-only"
+                onChange={(e) => void upload(e.target.files)}
+              />
+              <label
+                htmlFor={inputId}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-ink/25 px-4 py-2 text-sm hover:border-ink"
+              >
+                {uploading > 0 ? `Uploading ${uploading}…` : "Upload dress samples"}
+              </label>
+            </>
+          ) : null}
+          {others.length > 0 ? (
+            <select
+              aria-label="Add one of your uploaded photos as a sample"
+              value=""
+              onChange={(e) => e.target.value && onChange([...ids, e.target.value])}
+              className="rounded-full border border-line bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Or pick an uploaded photo…</option>
+              {others.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.alt || `Photo ${ctx.photos.indexOf(p) + 1}`}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function AttireEditor({ section, update, ctx }: { section: SectionOf<"attire">; update: Update<"attire">; ctx: Ctx }) {
   const { intro, groups } = section.content;
   const setGroups = (next: typeof groups) => update({ intro, groups: next });
@@ -169,9 +291,11 @@ function AttireEditor({ section, update, ctx }: { section: SectionOf<"attire">; 
           <TextField className="mt-3" label="Dress code" value={group.dressCode} placeholder="Semi-formal" onChange={(v) => patch(i, { dressCode: v })} />
           <TextArea className="mt-3" label="Note" rows={2} value={group.note} onChange={(v) => patch(i, { note: v })} />
           <p className="mt-3 text-sm font-medium">Colors</p>
-          <ul className="mt-1 space-y-2">
+          <p className="text-xs text-ink-soft">Guests see each color with its lighter and darker shades.</p>
+          <ul className="mt-1 space-y-3">
             {group.colors.map((color, c) => (
-              <li key={c} className="flex items-end gap-2">
+              <li key={c}>
+                <div className="flex items-end gap-2">
                 <label className="sr-only" htmlFor={`${group.id}-c${c}`}>
                   Color {c + 1}
                 </label>
@@ -193,6 +317,10 @@ function AttireEditor({ section, update, ctx }: { section: SectionOf<"attire">; 
                 <div className="pb-1">
                   <ItemControls index={c} count={group.colors.length} name={color.name || `color ${c + 1}`} onMove={(a, b) => patch(i, { colors: move(group.colors, a, b) })} onRemove={() => patch(i, { colors: group.colors.filter((_, k) => k !== c) })} />
                 </div>
+                </div>
+                <div className="mt-1.5">
+                  <ShadeStrip hex={color.hex} />
+                </div>
               </li>
             ))}
           </ul>
@@ -201,9 +329,7 @@ function AttireEditor({ section, update, ctx }: { section: SectionOf<"attire">; 
               <AddButton onClick={() => patch(i, { colors: [...group.colors, { name: "", hex: "#a7b8cc" }] })}>Add color</AddButton>
             </div>
           ) : null}
-          <div className="mt-3">
-            <PhotoSelect label="Reference image" value={group.photoId} photos={ctx.photos} onChange={(id) => patch(i, { photoId: id })} />
-          </div>
+          <AttireSamples group={group} ctx={ctx} onChange={(photoIds) => patch(i, { photoId: undefined, photoIds })} />
         </div>
       ))}
       <AddButton onClick={() => setGroups([...groups, { id: itemId("a"), label: "", colors: [] }])}>Add attire group</AddButton>

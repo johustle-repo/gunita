@@ -1,4 +1,4 @@
-import type { Photo, PublicInvitation } from "./schema";
+import { attirePhotoIds, type Photo, type PublicInvitation } from "./schema";
 
 /**
  * Photos for the cover slideshow: the cover first, then section photos in page
@@ -11,7 +11,7 @@ export function slidePhotos(inv: Pick<PublicInvitation, "photos" | "coverPhotoId
   const reference = new Set<string>();
   for (const s of inv.sections) {
     if (s.type === "map" && s.content.mapPhotoId) reference.add(s.content.mapPhotoId);
-    if (s.type === "attire") for (const g of s.content.groups) if (g.photoId) reference.add(g.photoId);
+    if (s.type === "attire") for (const g of s.content.groups) for (const id of attirePhotoIds(g)) reference.add(id);
   }
   const order = [...featured, ...inv.photos.map((p) => p.id)].filter((id): id is string => !!id && byId.has(id));
   const unique = [...new Set(order)];

@@ -1,4 +1,5 @@
-import type { AttireGroup, EntourageGroup, Photo, PublicInvitation, SectionOf } from "@/lib/invitation/schema";
+import { attirePhotoIds, type AttireGroup, type EntourageGroup, type Photo, type PublicInvitation, type SectionOf } from "@/lib/invitation/schema";
+import { shadesOf } from "@/lib/invitation/shades";
 import { parseEmphasis } from "@/lib/invitation/emphasis";
 import { fill, type GuestLabels } from "@/lib/invitation/labels";
 import {
@@ -107,8 +108,12 @@ function SectionFrame({
           <div className="inv-arch-outline mx-auto w-[min(100%,22rem)] lg:w-full lg:max-w-[26rem]">
             <div className="inv-arch relative aspect-[4/5] overflow-hidden bg-paper shadow-[0_30px_60px_-30px_rgba(0,0,0,0.45)]">
               {photoFit === "contain" ? (
-                // Inset below the arch's curve so an illustration's edges and lettering stay visible.
-                <PhotoImg photo={photo} className="absolute inset-x-[7%] top-[16%] h-[79%] w-[86%] object-contain" />
+                <>
+                  {/* A soft, blurred copy fills the arch around pictures that are not portrait-shaped. */}
+                  <PhotoImg photo={{ ...photo, alt: "" }} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
+                  {/* Inset below the arch's curve so an illustration's edges and lettering stay visible. */}
+                  <PhotoImg photo={photo} className="absolute inset-x-[7%] top-[16%] h-[79%] w-[86%] object-contain drop-shadow-sm" />
+                </>
               ) : (
                 <PhotoImg photo={photo} className="absolute inset-0 h-full w-full object-cover" />
               )}
@@ -361,7 +366,25 @@ export function EntourageSection({ section, ctx }: { section: SectionOf<"entoura
 
 // ------------------------------------------------------------------ attire: palette cards
 
-function AttireGroupView({ group, photo }: { group: AttireGroup; photo?: Photo }) {
+function ColorShades({ name, hex }: { name: string; hex: string }) {
+  return (
+    <li className="grid grid-cols-[6.5rem_1fr] items-center gap-3">
+      <p className="text-sm leading-tight text-ink-soft">{name}</p>
+      <div className="flex h-9 overflow-hidden rounded-lg shadow-[0_0_0_1px_rgba(0,0,0,0.06)]">
+        {shadesOf(hex).map((shade) => (
+          <span key={shade.hex} aria-hidden className="relative flex-1" style={{ backgroundColor: shade.hex }}>
+            {shade.isBase ? (
+              // The host's exact pick, marked with the diamond used across the invitation.
+              <span className="absolute top-1/2 left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-black/20 bg-white" />
+            ) : null}
+          </span>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+function AttireGroupView({ group, samples, labels }: { group: AttireGroup; samples: Photo[]; labels: GuestLabels }) {
   return (
     <div className="flex flex-col rounded-2xl border border-line bg-paper p-6">
       <p className="font-display text-2xl">{group.label}</p>
@@ -371,19 +394,31 @@ function AttireGroupView({ group, photo }: { group: AttireGroup; photo?: Photo }
       {group.note ? <RichText text={group.note} className="mt-3 text-sm leading-relaxed text-ink-soft" /> : null}
       {group.colors.length > 0 ? (
         <>
-          <div aria-hidden className="mt-5 flex">
-            {group.colors.map((color, i) => (
-              <span
-                key={color.name + color.hex}
-                className={`h-12 w-12 rounded-full border-2 border-paper shadow-[0_0_0_1px_rgba(0,0,0,0.06)] ${i > 0 ? "-ml-3" : ""}`}
-                style={{ backgroundColor: color.hex }}
-              />
+          <p className="sr-only">{fill(labels.attireShades, { colors: group.colors.map((c) => c.name).join(", ") })}</p>
+          <ul className="mt-5 space-y-2.5">
+            {group.colors.map((color) => (
+              <ColorShades key={color.name + color.hex} name={color.name} hex={color.hex} />
             ))}
-          </div>
-          <p className="mt-3 text-sm text-ink-soft">{group.colors.map((c) => c.name).join(" · ")}</p>
+          </ul>
         </>
       ) : null}
-      {photo ? <PhotoImg photo={photo} className="mt-5 max-h-64 w-full rounded-xl object-contain" /> : null}
+      {samples.length > 0 ? (
+        <ul className={`mt-6 grid gap-3 ${samples.length === 1 ? "grid-cols-1" : samples.length === 2 || samples.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
+          {samples.map((photo) => (
+            <li key={photo.id}>
+              <a
+                href={photo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block overflow-hidden rounded-xl border border-line bg-paper-warm transition-shadow hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.45)]"
+                aria-label={`${photo.alt || labels.dressSample} (${labels.opensFullSize})`}
+              >
+                <PhotoImg photo={photo} className={`block w-full object-contain ${samples.length === 1 ? "max-h-80" : "aspect-[3/4]"}`} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -398,7 +433,14 @@ export function AttireSection({ section, ctx }: { section: SectionOf<"attire">; 
       {/* Beside the picture there is room for one card per row on laptops. */}
       <div className={`mt-8 grid gap-4 ${cardCols(feature)}`}>
         {groups.map((group) => (
-          <AttireGroupView key={group.id} group={group} photo={group.photoId ? ctx.photos.get(group.photoId) : undefined} />
+          <AttireGroupView
+            key={group.id}
+            group={group}
+            labels={ctx.labels}
+            samples={attirePhotoIds(group)
+              .map((id) => ctx.photos.get(id))
+              .filter((p): p is Photo => !!p)}
+          />
         ))}
       </div>
     </SectionFrame>

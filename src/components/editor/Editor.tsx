@@ -8,11 +8,12 @@ import { describeIssue, publishIssues, type Issue } from "@/lib/invitation/check
 import { toPreview } from "@/lib/invitation/preview";
 import { EVENT_TYPE_OPTIONS, defaultCelebrationLine } from "@/lib/invitation/event-types";
 import { THEME_IDS, THEME_INFO } from "@/lib/invitation/themes";
-import { draftContentSchema, type InvitationContent, type Section } from "@/lib/invitation/schema";
+import { attirePhotoIds, draftContentSchema, type InvitationContent, type Section } from "@/lib/invitation/schema";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
 import { PdfImport } from "./PdfImport";
 import { PhotosPanel } from "./PhotosPanel";
+import { MAX_PHOTOS, uploadPhoto } from "./upload";
 import { PhotoSelect, SectionContentEditor } from "./SectionEditors";
 import { ShareLink } from "./ShareLink";
 import { LocationPicker } from "./LocationPicker";
@@ -264,6 +265,28 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
   const setRsvp = (p: Partial<InvitationContent["rsvp"]>) => update((c) => ({ ...c, rsvp: { ...c.rsvp, ...p } }));
   const setSection = (sectionId: string, next: Section) =>
     update((c) => ({ ...c, sections: c.sections.map((s) => (s.id === sectionId ? next : s)) }));
+  /** Uploads a dress sample and attaches it to an attire group in one change, so edits made meanwhile are kept. */
+  const addAttireSample = async (sectionId: string, groupId: string, file: File) => {
+    if (content.photos.length >= MAX_PHOTOS) throw new Error(`You can have up to ${MAX_PHOTOS} photos. Delete one in the Photos tab first.`);
+    const photo = await uploadPhoto(id, file, "Dress sample");
+    update((c) => ({
+      ...c,
+      photos: [...c.photos, photo],
+      sections: c.sections.map((s) =>
+        s.id === sectionId && s.type === "attire"
+          ? {
+              ...s,
+              content: {
+                ...s.content,
+                groups: s.content.groups.map((g) =>
+                  g.id === groupId ? { ...g, photoId: undefined, photoIds: [...attirePhotoIds(g), photo.id].slice(0, 6) } : g,
+                ),
+              },
+            }
+          : s,
+      ),
+    }));
+  };
 
   const saveLabel = (() => {
     switch (save.kind) {
@@ -633,7 +656,11 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                             </div>
                             <SectionContentEditor
                               section={section}
-                              ctx={{ photos: content.photos, eventDate: content.eventDate }}
+                              ctx={{
+                                photos: content.photos,
+                                eventDate: content.eventDate,
+                                addAttireSample: (groupId, file) => addAttireSample(section.id, groupId, file),
+                              }}
                               onChange={(next) => setSection(section.id, next)}
                             />
                           </div>

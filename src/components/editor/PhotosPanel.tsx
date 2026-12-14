@@ -5,32 +5,7 @@ import { deletePhoto } from "@/lib/invitations/actions";
 import type { InvitationContent, Photo } from "@/lib/invitation/schema";
 import { TextField, Toggle } from "./fields";
 
-const MAX_EDGE = 2400;
-const MAX_PHOTOS = 20;
-
-/**
- * Shrinks a photo in the browser before upload (keeps uploads small on mobile
- * data and under the 4 MB limit). Returns a JPEG.
- */
-async function shrink(file: File): Promise<Blob> {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  } catch {
-    throw new Error("This photo format isn't supported here. Please use a JPG or PNG.");
-  }
-  const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  for (const quality of [0.86, 0.75, 0.6]) {
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= 3.8 * 1024 * 1024) return blob;
-  }
-  throw new Error("This photo is too large even after resizing.");
-}
+import { MAX_PHOTOS, uploadPhoto } from "./upload";
 
 /** Removes every reference to a deleted photo. */
 export function withoutPhoto(content: InvitationContent, photoId: string): InvitationContent {
@@ -43,7 +18,8 @@ export function withoutPhoto(content: InvitationContent, photoId: string): Invit
       const base = { ...s, heroPhotoId: clear(s.heroPhotoId) };
       if (base.type === "map") return { ...base, content: { ...base.content, mapPhotoId: clear(base.content.mapPhotoId) } };
       if (base.type === "attire") {
-        return { ...base, content: { ...base.content, groups: base.content.groups.map((g) => ({ ...g, photoId: clear(g.photoId) })) } };
+        const groups = base.content.groups.map((g) => ({ ...g, photoId: clear(g.photoId), photoIds: g.photoIds?.filter((id) => id !== photoId) }));
+        return { ...base, content: { ...base.content, groups } };
       }
       return base;
     }),
@@ -73,13 +49,7 @@ export function PhotosPanel({
     for (const file of list) {
       setUploading((n) => n + 1);
       try {
-        const blob = await shrink(file);
-        const form = new FormData();
-        form.append("file", blob, file.name.replace(/\.[^.]+$/, "") + ".jpg");
-        const response = await fetch(`/api/invitations/${invitationId}/photos`, { method: "POST", body: form });
-        const data = (await response.json().catch(() => ({}))) as { photo?: { id: string; url: string }; error?: string };
-        if (!response.ok || !data.photo) throw new Error(data.error ?? "Upload failed. Please try again.");
-        const photo: Photo = { id: data.photo.id, url: data.photo.url, alt: "", focalX: 50, focalY: 50 };
+        const photo = await uploadPhoto(invitationId, file);
         onChange((c) => ({ ...c, photos: [...c.photos, photo], coverPhotoId: c.coverPhotoId ?? photo.id }));
       } catch (e) {
         setError(e instanceof Error ? e.message : "Upload failed.");
