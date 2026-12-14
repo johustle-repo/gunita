@@ -7,7 +7,7 @@ import type { MapPin } from "./OsmMap";
 const OsmMap = dynamic(() => import("./OsmMap"), { ssr: false });
 
 /** Loads the map code and tiles only when the map is about to scroll into view. */
-export function LazyOsmMap(props: { pins: MapPin[]; label: string; className?: string }) {
+export function LazyOsmMap(props: { pins: MapPin[]; label: string; className?: string; route?: boolean; routeLabel?: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {

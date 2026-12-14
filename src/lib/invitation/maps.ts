@@ -34,31 +34,62 @@ export type LocationVenue = {
   mapUrl?: string;
 };
 
-/** The venues the Location section lists, main venue first. Venues with nothing to show are left out. */
+type VenueFields = Pick<
+  PublicInvitation,
+  | "venueName"
+  | "venueAddress"
+  | "venueLocation"
+  | "mapUrl"
+  | "venueLabel"
+  | "receptionLabel"
+  | "receptionName"
+  | "receptionAddress"
+  | "receptionLocation"
+  | "receptionMapUrl"
+>;
+
+/**
+ * The venues the Location section lists: the main venue (e.g. the ceremony),
+ * the reception when it is somewhere else, then any older extra venues saved
+ * on the section. Venues with nothing to show are left out; labels show only
+ * when there is more than one venue.
+ */
 export function locationVenues(
-  inv: Pick<PublicInvitation, "venueName" | "venueAddress" | "venueLocation" | "mapUrl">,
+  inv: Partial<VenueFields>,
   content: { mainLabel?: string; venues?: { id: string; label?: string; name?: string; address?: string; location?: GeoPoint; mapUrl?: string }[]; directionsUrl?: string },
+  defaults: { main?: string; reception?: string } = {},
 ): LocationVenue[] {
-  const extra = (content.venues ?? [])
-    .map((v) => ({
-      id: v.id,
-      label: v.label?.trim() || undefined,
-      name: v.name?.trim() || undefined,
-      address: v.address?.trim() || undefined,
-      pin: v.location ?? pinFromMapUrl(v.mapUrl),
-      mapUrl: v.mapUrl || undefined,
-    }))
-    .filter((v) => v.name || v.address || v.pin || v.mapUrl);
+  const t = (v?: string) => v?.trim() || undefined;
   const main: LocationVenue = {
     id: "main",
-    label: extra.length > 0 ? content.mainLabel?.trim() || undefined : undefined,
-    name: inv.venueName || undefined,
-    address: inv.venueAddress || undefined,
-    // The Details pin, else coordinates in the Details map link or the Location section's directions link.
-    pin: venuePin(inv) ?? pinFromMapUrl(content.directionsUrl),
-    // The Details link first; directionsUrl is an older Location-section field.
+    label: t(inv.venueLabel) ?? t(content.mainLabel) ?? defaults.main,
+    name: t(inv.venueName),
+    address: t(inv.venueAddress),
+    // The Details pin, else coordinates in the Details map link or the Location section's older directions link.
+    pin: venuePin({ venueLocation: inv.venueLocation, mapUrl: inv.mapUrl }) ?? pinFromMapUrl(content.directionsUrl),
     mapUrl: inv.mapUrl || content.directionsUrl || undefined,
   };
-  const hasMain = Boolean(main.name || main.address || main.pin || main.mapUrl);
-  return hasMain ? [main, ...extra] : extra;
+  const reception: LocationVenue = {
+    id: "reception",
+    label: t(inv.receptionLabel) ?? defaults.reception,
+    name: t(inv.receptionName),
+    address: t(inv.receptionAddress),
+    pin: inv.receptionLocation ?? pinFromMapUrl(inv.receptionMapUrl),
+    mapUrl: inv.receptionMapUrl || undefined,
+  };
+  const extra: LocationVenue[] = (content.venues ?? []).map((v) => ({
+    id: v.id,
+    label: t(v.label),
+    name: t(v.name),
+    address: t(v.address),
+    pin: v.location ?? pinFromMapUrl(v.mapUrl),
+    mapUrl: v.mapUrl || undefined,
+  }));
+  const shown = [main, reception, ...extra].filter((v) => v.name || v.address || v.pin || v.mapUrl);
+  return shown.length > 1 ? shown : shown.map((v) => ({ ...v, label: undefined }));
+}
+
+/** Google Maps driving directions from one venue to another. */
+export function directionsBetween(from: GeoPoint, to: GeoPoint): string {
+  return `https://www.google.com/maps/dir/?api=1&origin=${fixed(from.lat)},${fixed(from.lng)}&destination=${fixed(to.lat)},${fixed(to.lng)}&travelmode=driving`;
 }

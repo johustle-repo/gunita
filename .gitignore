@@ -52,3 +52,6 @@ next-env.d.ts
 # deployment bundles
 /dist/
 .env.deploy
+
+# MapLibre worker, copied at build time
+/public/maplibre/

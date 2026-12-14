@@ -1,10 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { attirePhotoIds, type AttireGroup, type ExtraVenue, type Photo, type Section, type SectionOf } from "@/lib/invitation/schema";
+import { attirePhotoIds, type AttireGroup, type Photo, type Section, type SectionOf } from "@/lib/invitation/schema";
 import { shadesOf } from "@/lib/invitation/shades";
 import { itemId } from "@/lib/invitation/template";
-import { GoogleMapsLinkField } from "./GoogleMapsLinkField";
 import { AddButton, DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
 
 type Update<T extends Section["type"]> = (content: SectionOf<T>["content"]) => void;
@@ -368,67 +367,17 @@ function FaqEditor({ section, update }: { section: SectionOf<"faq">; update: Upd
 
 function MapEditor({ section, update, ctx }: { section: SectionOf<"map">; update: Update<"map">; ctx: Ctx }) {
   const c = section.content;
-  const venues = c.venues ?? [];
-  const setVenues = (next: ExtraVenue[]) => update({ ...c, venues: next });
-  const patch = (i: number, p: Partial<ExtraVenue>) => setVenues(venues.map((v, j) => (j === i ? { ...v, ...p } : v)));
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-soft">The main venue name, address and Google Maps link are set in the Details tab.</p>
+      <p className="text-sm text-ink-soft">The venue and reception (names, addresses and Google Maps links) are set in the Details tab. Guests see them here with a map and the route between them.</p>
       <Toggle
         label="Show the map"
-        hint="Needs a map pin. Every venue with a pin is shown on one map. Direction buttons are shown either way."
+        hint="Shows the venue and reception pins on an OpenStreetMap map, with the route between them."
         checked={c.showMap ?? true}
         onChange={(v) => update({ ...c, showMap: v })}
       />
       <TextArea label="Directions note" value={c.note} onChange={(v) => update({ ...c, note: v })} />
-      <PhotoSelect label="Map image" value={c.mapPhotoId} photos={ctx.photos} onChange={(id) => update({ ...c, mapPhotoId: id })} />
-
-      <div className="space-y-3 border-t border-line pt-4">
-        <div>
-          <p className="text-sm font-semibold">More venues</p>
-          <p className="text-xs text-ink-soft">E.g. the reception, when it is somewhere else. Guests see each venue with its own address and directions.</p>
-        </div>
-        {venues.length > 0 ? (
-          <TextField
-            label="Label for the main venue"
-            value={c.mainLabel}
-            placeholder="Ceremony"
-            maxLength={120}
-            hint="Shown above the venue from Details."
-            onChange={(v) => update({ ...c, mainLabel: v || undefined })}
-          />
-        ) : null}
-        {venues.map((venue, i) => (
-          <div key={venue.id} className={card}>
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm font-semibold">{venue.label || `Venue ${i + 2}`}</p>
-              <ItemControls
-                index={i}
-                count={venues.length}
-                name={venue.label || `venue ${i + 2}`}
-                onMove={(a, b) => setVenues(move(venues, a, b))}
-                onRemove={() => setVenues(venues.filter((_, j) => j !== i))}
-              />
-            </div>
-            <div className="mt-3 space-y-3">
-              <TextField label="Label" value={venue.label} placeholder="Reception" maxLength={120} onChange={(v) => patch(i, { label: v || undefined })} />
-              <TextField label="Venue name" value={venue.name} maxLength={120} onChange={(v) => patch(i, { name: v || undefined })} />
-              <TextField label="Full address" value={venue.address} maxLength={120} onChange={(v) => patch(i, { address: v || undefined })} />
-              <GoogleMapsLinkField
-                required
-                value={{ mapUrl: venue.mapUrl, location: venue.location }}
-                mapLabel={`${venue.label || "Venue"} location`}
-                onChange={({ mapUrl, location }) => patch(i, { mapUrl: mapUrl ?? "", location })}
-              />
-            </div>
-          </div>
-        ))}
-        {venues.length < 4 ? (
-          <AddButton onClick={() => setVenues([...venues, { id: itemId("v"), label: venues.length === 0 ? "Reception" : undefined }])}>
-            {venues.length === 0 ? "Add reception venue" : "Add another venue"}
-          </AddButton>
-        ) : null}
-      </div>
+      <PhotoSelect label="Your own map image (optional)" value={c.mapPhotoId} photos={ctx.photos} onChange={(id) => update({ ...c, mapPhotoId: id })} />
     </div>
   );
 }

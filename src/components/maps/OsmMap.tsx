@@ -39,6 +39,45 @@ const PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="46" 
   <circle cx="17" cy="16.5" r="6" fill="#fff"/></svg>`;
 
 export type MapPin = { point: GeoPoint; label?: string };
+export type RouteSummary = { distance: number; duration: number };
+
+type RouteData = RouteSummary & { coordinates: [number, number][] };
+
+const ROUTE_SOURCE = "venue-route";
+
+/** Draws the route (or, without one, a dashed straight line) between the first two pins. */
+function drawRoute(m: MapLibreMap, coordinates: [number, number][], color: string, dashed: boolean) {
+  const data = { type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates } };
+  const existing = m.getSource(ROUTE_SOURCE) as { setData?: (d: typeof data) => void } | undefined;
+  if (existing?.setData) {
+    existing.setData(data);
+  } else {
+    m.addSource(ROUTE_SOURCE, { type: "geojson", data });
+    m.addLayer({
+      id: `${ROUTE_SOURCE}-casing`,
+      type: "line",
+      source: ROUTE_SOURCE,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 },
+    });
+    m.addLayer({
+      id: ROUTE_SOURCE,
+      type: "line",
+      source: ROUTE_SOURCE,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": color, "line-width": 5 },
+    });
+  }
+  m.setPaintProperty(ROUTE_SOURCE, "line-dasharray", dashed ? [1.5, 1.5] : [1, 0]);
+}
+
+/** Fills "{distance}" and "{time}" in the route chip's text. */
+export function formatRoute(r: RouteSummary, template = "{distance} · about {time} by car"): string {
+  const km = r.distance >= 1000 ? `${(r.distance / 1000).toFixed(r.distance >= 10000 ? 0 : 1)} km` : `${Math.max(50, Math.round(r.distance / 50) * 50)} m`;
+  const minutes = Math.max(1, Math.round(r.duration / 60));
+  const time = minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+  return template.replace("{distance}", km).replace("{time}", time);
+}
 
 function pinElement(pin: MapPin, showLabel: boolean, title: string): HTMLElement {
   const el = document.createElement("div");
@@ -69,12 +108,18 @@ export default function OsmMap({
   editable = false,
   onChange,
   className = "h-72",
+  route = false,
+  routeLabel,
 }: {
   pins: MapPin[];
   label: string;
   editable?: boolean;
   onChange?: (point: GeoPoint) => void;
   className?: string;
+  /** Draw the driving route between the first two pins. */
+  route?: boolean;
+  /** Route chip text with {distance} and {time}, e.g. "{distance} · about {time} by car". */
+  routeLabel?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -83,6 +128,7 @@ export default function OsmMap({
   const onChangeRef = useRef(onChange);
   const pinsRef = useRef(pins);
   const [failed, setFailed] = useState(false);
+  const [summary, setSummary] = useState<RouteSummary | null>(null);
 
   useEffect(() => {
     onChangeRef.current = onChange;
@@ -96,6 +142,8 @@ export default function OsmMap({
     void import("maplibre-gl").then((ml) => {
       if (cancelled || !container.current || map.current) return;
       lib.current = ml;
+      // The worker is copied into public/ at build time (scripts/copy-map-worker.mjs).
+      if (!ml.getWorkerUrl().startsWith("/maplibre/")) ml.setWorkerUrl(`/maplibre/maplibre-gl-worker.mjs?v=${ml.getVersion()}`);
       const first = pinsRef.current[0]?.point;
       let m: MapLibreMap;
       try {
@@ -168,7 +216,7 @@ export default function OsmMap({
     if (many) {
       const bounds = new ml.LngLatBounds();
       shown.forEach((p) => bounds.extend([p.point.lng, p.point.lat]));
-      m.fitBounds(bounds, { padding: { top: 80, bottom: 40, left: 60, right: 60 }, maxZoom: toMapZoom(16), animate: !first });
+      m.fitBounds(bounds, { padding: { top: 100, bottom: 50, left: 70, right: 80 }, maxZoom: toMapZoom(16), animate: !first });
       return;
     }
     const p = shown[0].point;
@@ -186,6 +234,44 @@ export default function OsmMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinsKey]);
 
+  // Route between the first two pins (ceremony → reception).
+  const routeKey = route && pins.length >= 2 ? `${pins[0].point.lat},${pins[0].point.lng};${pins[1].point.lat},${pins[1].point.lng}` : "";
+  useEffect(() => {
+    if (!routeKey) return;
+    const [a, b] = pinsRef.current;
+    let cancelled = false;
+    const straight: [number, number][] = [
+      [a.point.lng, a.point.lat],
+      [b.point.lng, b.point.lat],
+    ];
+    const whenReady = (fn: (m: MapLibreMap) => void) => {
+      const tryDraw = () => {
+        const m = map.current;
+        if (cancelled) return;
+        if (!m) return void setTimeout(tryDraw, 200);
+        if (m.isStyleLoaded()) fn(m);
+        else m.once("load", () => !cancelled && fn(m));
+      };
+      tryDraw();
+    };
+    const color = () => getComputedStyle(container.current ?? document.body).getPropertyValue("--accent").trim() || "#4d6788";
+    fetch(`/api/route?from=${a.point.lat},${a.point.lng}&to=${b.point.lat},${b.point.lng}`)
+      .then((r) => (r.ok ? (r.json() as Promise<RouteData>) : Promise.reject(new Error(String(r.status)))))
+      .then((data) => {
+        if (cancelled) return;
+        setSummary({ distance: data.distance, duration: data.duration });
+        whenReady((m) => drawRoute(m, data.coordinates, color(), false));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSummary(null);
+        whenReady((m) => drawRoute(m, straight, color(), true));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routeKey]);
+
   if (failed) {
     return (
       <div
@@ -198,11 +284,18 @@ export default function OsmMap({
   }
 
   return (
-    <div
-      ref={container}
-      role="region"
-      aria-label={label}
-      className={`inv-map relative z-0 w-full overflow-hidden rounded-xl border border-line bg-paper-warm ${className}`}
-    />
+    <div className={`relative w-full ${className}`}>
+      <div
+        ref={container}
+        role="region"
+        aria-label={label}
+        className="inv-map relative z-0 h-full w-full overflow-hidden rounded-xl border border-line bg-paper-warm"
+      />
+      {summary ? (
+        <p className="pointer-events-none absolute top-3 left-3 z-10 max-w-[70%] rounded-full bg-paper/95 px-3 py-1.5 text-xs font-medium text-ink shadow">
+          {formatRoute(summary, routeLabel)}
+        </p>
+      ) : null}
+    </div>
   );
 }

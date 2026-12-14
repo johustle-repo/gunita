@@ -218,6 +218,14 @@ function build(mode: SchemaMode) {
     venueAddress: short.optional(),
     /** Venue pin for the OpenStreetMap map and direction links. */
     venueLocation: geoPointSchema.optional(),
+    /** Shown above the venue when there is a reception venue too, e.g. "Ceremony". */
+    venueLabel: short.optional(),
+    /** The reception, when it is at another place (all optional). */
+    receptionLabel: short.optional(),
+    receptionName: short.optional(),
+    receptionAddress: short.optional(),
+    receptionLocation: geoPointSchema.optional(),
+    receptionMapUrl: optionalUrl,
     /**
      * The full address, map pin and map link are only shown to guests when the
      * host turns this on (the API strips them otherwise).

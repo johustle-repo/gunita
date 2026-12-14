@@ -14,7 +14,7 @@ import {
 import { MonogramSeal, RsvpButton } from "./InvitationShell";
 import { AddToCalendar, CopyText, Countdown } from "./widgets";
 import { LazyOsmMap } from "@/components/maps/LazyOsmMap";
-import { directionLinks, locationVenues, type LocationVenue } from "@/lib/invitation/maps";
+import { directionLinks, directionsBetween, locationVenues, type LocationVenue } from "@/lib/invitation/maps";
 import type { MapPin } from "@/components/maps/OsmMap";
 
 export type SectionContext = {
@@ -500,10 +500,9 @@ export function FaqSection({ section, ctx }: { section: SectionOf<"faq">; ctx: S
 /** Id of the separate map screen that follows a Location section. */
 export const mapsScreenId = (sectionId: string) => `${sectionId}-maps`;
 
-/** Whether a Location section has maps to show on their own screen. */
-export function hasMapsScreen(section: SectionOf<"map">, inv: PublicInvitation): boolean {
-  const pinned = locationVenues(inv, section.content).some((v) => v.pin);
-  return Boolean(section.content.mapPhotoId) || (pinned && (section.content.showMap ?? true));
+/** Whether a Location section has a second screen (the host's own map image). */
+export function hasMapsScreen(section: SectionOf<"map">): boolean {
+  return Boolean(section.content.mapPhotoId);
 }
 
 const PinIcon = ({ size = 22 }: { size?: number }) => (
@@ -557,19 +556,26 @@ function VenueBlock({ venue, labels }: { venue: LocationVenue; labels: GuestLabe
 }
 
 /**
- * Location is two screens: the venues (e.g. ceremony and reception) with
- * direction buttons, then the maps (OpenStreetMap with every pin and/or the
- * host's map image) on a screen of their own.
+ * Location: the venues (e.g. ceremony and reception) with direction buttons,
+ * and an OpenStreetMap map with every pin and the driving route between the
+ * first two. The host's own map image, if any, gets a screen of its own.
  */
 export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: SectionContext }) {
   const { invitation: inv, labels, photos } = ctx;
   const mapPhoto = section.content.mapPhotoId ? photos.get(section.content.mapPhotoId) : undefined;
-  const venues = locationVenues(inv, section.content);
+  const venues = locationVenues(inv, section.content, { main: labels.ceremony, reception: labels.reception });
   const pins: MapPin[] = venues.flatMap((v) => (v.pin ? [{ point: v.pin, label: v.label || v.name }] : []));
   const showMap = pins.length > 0 && (section.content.showMap ?? true);
   if (!mapPhoto && venues.length === 0 && !section.content.note) return null;
   const place = venues.map((v) => v.name || v.address).filter(Boolean).join(" · ") || inv.hostNames;
-  const mapsScreen = showMap || Boolean(mapPhoto);
+  const [first, second] = venues.filter((v) => v.pin);
+  const between =
+    first?.pin && second?.pin
+      ? {
+          href: directionsBetween(first.pin, second.pin),
+          text: fill(labels.routeDirections, { from: first.label || first.name || "", to: second.label || second.name || "" }),
+        }
+      : null;
   return (
     <>
       <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
@@ -581,8 +587,26 @@ export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: S
               </div>
             ))}
           </div>
+          {showMap ? (
+            <div className="mt-6">
+              <LazyOsmMap
+                pins={pins}
+                label={fill(labels.mapOf, { place })}
+                route={pins.length >= 2}
+                routeLabel={labels.routeChip}
+                className="h-[46svh] min-h-72 sm:h-[50svh]"
+              />
+            </div>
+          ) : null}
+          {between ? (
+            <div className="mt-4">
+              <a href={between.href} target="_blank" rel="noopener noreferrer" className="inv-link">
+                {between.text} ↗
+              </a>
+            </div>
+          ) : null}
           {section.content.note ? <RichText text={section.content.note} className="mt-6 max-w-xl leading-relaxed" /> : null}
-          {mapsScreen ? (
+          {mapPhoto ? (
             <div className="mt-6">
               <a href={`#${mapsScreenId(section.id)}`} className="inv-link">
                 {labels.seeMap} ↓
@@ -592,23 +616,9 @@ export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: S
         </div>
       </SectionFrame>
 
-      {mapsScreen ? (
+      {mapPhoto ? (
         <SectionFrame id={mapsScreenId(section.id)} ctx={ctx} title={labels.mapTitle} eyebrow={section.title}>
-          <div className="flex flex-col gap-6">
-            {showMap ? (
-              <LazyOsmMap
-                pins={pins}
-                label={fill(labels.mapOf, { place })}
-                className={mapPhoto ? "h-[42svh] min-h-64" : "h-[60svh] min-h-80 sm:h-[56svh]"}
-              />
-            ) : null}
-            {mapPhoto ? (
-              <PhotoImg
-                photo={mapPhoto}
-                className={`mx-auto w-full rounded-2xl object-contain ${showMap ? "max-h-[24svh]" : "max-h-[56svh]"}`}
-              />
-            ) : null}
-          </div>
+          <PhotoImg photo={mapPhoto} className="mx-auto max-h-[62svh] w-full rounded-2xl object-contain" />
         </SectionFrame>
       ) : null}
     </>

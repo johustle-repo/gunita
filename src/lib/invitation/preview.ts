@@ -16,6 +16,9 @@ export function toPreview(content: InvitationContent, publicId: string, today: s
     venueAddress: showAddress ? content.venueAddress : undefined,
     venueLocation: showAddress ? content.venueLocation : undefined,
     mapUrl: showAddress ? content.mapUrl : undefined,
+    receptionAddress: showAddress ? content.receptionAddress : undefined,
+    receptionLocation: showAddress ? content.receptionLocation : undefined,
+    receptionMapUrl: showAddress ? content.receptionMapUrl : undefined,
     // Like the API: a private venue also hides the other venues' address, pin and link.
     sections: showAddress
       ? content.sections

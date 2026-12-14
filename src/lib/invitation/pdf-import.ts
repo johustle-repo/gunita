@@ -151,16 +151,14 @@ export function applyPdfImport(current: InvitationContent, x: PdfExtraction): { 
   const elsewhere = schedule
     .filter((i) => (i.venueName || i.address) && !same(i.venueName, next.venueName) && !same(i.address, next.venueAddress))
     .filter((i, n, all) => all.findIndex((j) => same(j.venueName ?? j.address, i.venueName ?? i.address)) === n)
-    .slice(0, 4);
-  if (elsewhere.length > 0) {
-    const s = section("map");
-    if (!s.content.venues?.length) {
-      s.content = {
-        ...s.content,
-        mainLabel: s.content.mainLabel ?? schedule.find((i) => same(i.venueName, next.venueName) || same(i.address, next.venueAddress))?.label,
-        venues: elsewhere.map((i) => ({ id: itemId("v"), label: i.label, name: i.venueName, address: i.address })),
-      };
-    }
+    .slice(0, 1);
+  const reception = elsewhere[0];
+  if (reception && !next.receptionName && !next.receptionAddress) {
+    next.receptionLabel = reception.label;
+    next.receptionName = reception.venueName;
+    next.receptionAddress = reception.address;
+    next.venueLabel ??= schedule.find((i) => same(i.venueName, next.venueName) || same(i.address, next.venueAddress))?.label;
+    checks.push(`Paste the Google Maps link for “${reception.label}” in Details.`);
   }
 
   const groups = x.entourage

@@ -107,6 +107,60 @@
         "lng"
       ]
     },
+    "venueLabel": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "receptionLabel": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "receptionName": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "receptionAddress": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "receptionLocation": {
+      "type": "object",
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "zoom": {
+          "default": 16,
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 19
+        }
+      },
+      "required": [
+        "lat",
+        "lng"
+      ]
+    },
+    "receptionMapUrl": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^https?:\\/\\/[^\\s<>\"'`]+$"
+        },
+        {
+          "type": "string",
+          "const": ""
+        }
+      ]
+    },
     "showAddress": {
       "default": true,
       "type": "boolean"

@@ -61,6 +61,12 @@ final class ContentValidator
             if (!isset($content->venueLocation)) {
                 $errors['/venueLocation'] = 'Venue map location is required';
             }
+            $hasReception = trim((string) ($content->receptionName ?? '')) !== ''
+                || trim((string) ($content->receptionAddress ?? '')) !== ''
+                || trim((string) ($content->receptionMapUrl ?? '')) !== '';
+            if ($hasReception && !isset($content->receptionLocation)) {
+                $errors['/receptionLocation'] = 'Reception map location is required';
+            }
             foreach (($content->sections ?? []) as $s => $section) {
                 if (($section->type ?? '') !== 'map' || !is_array($section->content->venues ?? null)) {
                     continue;

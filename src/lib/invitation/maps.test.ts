@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionLinks, locationVenues } from "./maps";
+import { directionLinks, directionsBetween, locationVenues } from "./maps";
 import { toPreview } from "./preview";
 import { newInvitationContent } from "./template";
 
@@ -48,3 +48,27 @@ describe("location venues", () => {
     expect(main.pin).toEqual({ lat: 16.0632483, lng: 120.1068058, zoom: 16 });
   });
 });
+
+describe("reception venue", () => {
+  it("lists ceremony and reception with default labels, and links directions between them", () => {
+    const venues = locationVenues(
+      {
+        venueName: "St. Peter the Martyr Parish Church",
+        venueLocation: { lat: 16.065, lng: 120.0919, zoom: 16 },
+        receptionName: "Bilay Balai",
+        receptionMapUrl: "https://www.google.com/maps/place/Bilay+Balai/@16.0632483,120.1068058,1083m/data=!3d16.0632483!4d120.1068058",
+      },
+      {},
+      { main: "Ceremony", reception: "Reception" },
+    );
+    expect(venues.map((v) => [v.label, v.name])).toEqual([
+      ["Ceremony", "St. Peter the Martyr Parish Church"],
+      ["Reception", "Bilay Balai"],
+    ]);
+    expect(venues[1].pin).toEqual({ lat: 16.0632483, lng: 120.1068058, zoom: 16 });
+    expect(directionsBetween(venues[0].pin!, venues[1].pin!)).toBe(
+      "https://www.google.com/maps/dir/?api=1&origin=16.065000,120.091900&destination=16.063248,120.106806&travelmode=driving",
+    );
+  });
+});
+

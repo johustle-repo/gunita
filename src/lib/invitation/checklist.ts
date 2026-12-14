@@ -35,6 +35,10 @@ export function describeIssue(path: (string | number)[] | string, content: Invit
     timezone: "Choose a valid timezone.",
     mapUrl: "Check the venue's Google Maps link.",
     venueLocation: "Paste the venue's Google Maps link in Details.",
+    receptionLocation: "Paste the reception's Google Maps link in Details.",
+    receptionMapUrl: "Check the reception's Google Maps link.",
+    receptionName: "Check the reception name.",
+    receptionAddress: "Check the reception address.",
     venueName: "Check the venue name.",
     venueAddress: "Check the venue address.",
     welcomeMessage: "The welcome message is too long.",
@@ -74,6 +78,10 @@ export function publishIssues(content: InvitationContent): Issue[] {
   // Every venue needs its Google Maps location (the API checks the same).
   if (content.showAddress ?? true) {
     if (!content.venueLocation) issues.push({ message: "Paste the venue's Google Maps link in Details.", tab: "details" });
+    const hasReception = [content.receptionName, content.receptionAddress, content.receptionMapUrl].some((v) => v?.trim());
+    if (hasReception && !content.receptionLocation) {
+      issues.push({ message: "Paste the reception's Google Maps link in Details.", tab: "details" });
+    }
     for (const s of content.sections) {
       if (s.type !== "map") continue;
       for (const v of s.content.venues ?? []) {

@@ -77,6 +77,9 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
   const [showIssues, setShowIssues] = useState(false);
   const [serverIssues, setServerIssues] = useState<Issue[]>([]);
   const liveIssues = useMemo(() => publishIssues(content), [content]);
+  const hasReception = [content.receptionName, content.receptionAddress, content.receptionMapUrl].some((v) => v?.trim()) || Boolean(content.receptionLocation);
+  const [receptionOpen, setReceptionOpen] = useState(false);
+  const showReception = hasReception || receptionOpen;
   const issues = showIssues ? (liveIssues.length > 0 ? liveIssues : serverIssues) : null;
   const [shareOpen, setShareOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -512,14 +515,60 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                   options={timezones(content.timezone ?? "Asia/Manila").map((z) => ({ value: z, label: z.replace(/_/g, " ") }))}
                   onChange={(v) => set("timezone", v)}
                 />
-                <TextField label="Venue name" value={content.venueName} onChange={(v) => set("venueName", v)} />
-                <TextField label="Full address" value={content.venueAddress} onChange={(v) => set("venueAddress", v)} />
-                <GoogleMapsLinkField
-                  value={{ mapUrl: content.mapUrl, location: content.venueLocation }}
-                  required={content.showAddress ?? true}
-                  mapLabel="Venue location"
-                  onChange={({ mapUrl, location }) => update((c) => ({ ...c, mapUrl: mapUrl ?? "", venueLocation: location }))}
-                />
+                <fieldset className="space-y-3 rounded-xl border border-line bg-white p-4">
+                  <legend className="px-1 text-sm font-semibold">Venue{hasReception ? ` · ${content.venueLabel?.trim() || "Ceremony"}` : ""}</legend>
+                  {hasReception ? (
+                    <TextField label="Label" value={content.venueLabel} placeholder="Ceremony" onChange={(v) => set("venueLabel", v || undefined)} />
+                  ) : null}
+                  <TextField label="Venue name" value={content.venueName} placeholder="St. Peter the Martyr Parish Church" onChange={(v) => set("venueName", v)} />
+                  <TextField label="Full address" value={content.venueAddress} placeholder="Poblacion, Sual, Pangasinan" onChange={(v) => set("venueAddress", v)} />
+                  <GoogleMapsLinkField
+                    value={{ mapUrl: content.mapUrl, location: content.venueLocation }}
+                    required={content.showAddress ?? true}
+                    mapLabel="Venue location"
+                    onChange={({ mapUrl, location }) => update((c) => ({ ...c, mapUrl: mapUrl ?? "", venueLocation: location }))}
+                  />
+                </fieldset>
+                {showReception ? (
+                  <fieldset className="space-y-3 rounded-xl border border-line bg-white p-4">
+                    <legend className="px-1 text-sm font-semibold">Reception</legend>
+                    <TextField label="Label" value={content.receptionLabel} placeholder="Reception" onChange={(v) => set("receptionLabel", v || undefined)} />
+                    <TextField label="Reception venue name" value={content.receptionName} placeholder="Bilay Balai" onChange={(v) => set("receptionName", v || undefined)} />
+                    <TextField label="Full address" value={content.receptionAddress} placeholder="Sual, Pangasinan" onChange={(v) => set("receptionAddress", v || undefined)} />
+                    <GoogleMapsLinkField
+                      value={{ mapUrl: content.receptionMapUrl, location: content.receptionLocation }}
+                      required
+                      mapLabel="Reception location"
+                      onChange={({ mapUrl, location }) => update((c) => ({ ...c, receptionMapUrl: mapUrl ?? "", receptionLocation: location }))}
+                    />
+                    <p className="text-xs text-ink-soft">Guests see both places on one map, with the driving route from the venue to the reception.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReceptionOpen(false);
+                        update((c) => ({
+                          ...c,
+                          receptionLabel: undefined,
+                          receptionName: undefined,
+                          receptionAddress: undefined,
+                          receptionMapUrl: "",
+                          receptionLocation: undefined,
+                        }));
+                      }}
+                      className="text-xs text-red-700 hover:underline"
+                    >
+                      Remove reception
+                    </button>
+                  </fieldset>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setReceptionOpen(true)}
+                    className="w-full rounded-xl border border-dashed border-line px-4 py-3 text-left text-sm font-medium hover:border-ink"
+                  >
+                    + Add reception venue <span className="font-normal text-ink-soft">(if it&apos;s at a different place)</span>
+                  </button>
+                )}
                 <Toggle
                   label="Show the full address and map to guests"
                   hint="Turn off to show only the venue name (e.g. for a private home). The map, pin and map link are hidden too."

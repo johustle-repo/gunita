@@ -461,7 +461,7 @@ final class App
         // A private venue: no address, map pin or map link (which would reveal
         // the exact spot) for guests.
         if (($content->showAddress ?? true) === false) {
-            unset($content->venueAddress, $content->venueLocation, $content->mapUrl);
+            unset($content->venueAddress, $content->venueLocation, $content->mapUrl, $content->receptionAddress, $content->receptionLocation, $content->receptionMapUrl);
             foreach ($content->sections ?? [] as $section) {
                 if (($section->type ?? '') !== 'map' || !isset($section->content->venues) || !is_array($section->content->venues)) {
                     continue;

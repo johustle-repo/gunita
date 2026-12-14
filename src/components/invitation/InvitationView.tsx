@@ -66,7 +66,7 @@ export function InvitationView({ invitation, demo = false }: { invitation: Publi
   const sections = invitation.sections.filter((s) => s.isVisible && hasContent(s));
   // Screens in page order. A Location section with maps adds its map screen.
   const screens = sections.flatMap((s) =>
-    s.type === "map" && hasMapsScreen(s, invitation)
+    s.type === "map" && hasMapsScreen(s)
       ? [{ id: s.id, title: s.title }, { id: mapsScreenId(s.id), title: labels.mapTitle }]
       : [{ id: s.id, title: s.title }],
   );
