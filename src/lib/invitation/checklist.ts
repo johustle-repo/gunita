@@ -82,15 +82,6 @@ export function publishIssues(content: InvitationContent): Issue[] {
     if (hasReception && !content.receptionLocation) {
       issues.push({ message: "Paste the reception's Google Maps link in Details.", tab: "details" });
     }
-    for (const s of content.sections) {
-      if (s.type !== "map") continue;
-      for (const v of s.content.venues ?? []) {
-        if (!v.location) {
-          const name = v.label?.trim() || v.name?.trim() || "the extra venue";
-          issues.push({ message: `Paste the Google Maps link for ${name} (Location section).`, tab: "sections", sectionId: s.id });
-        }
-      }
-    }
   }
   // Mirrors the API exactly: hidden sections are validated too.
   if (!result.success) {

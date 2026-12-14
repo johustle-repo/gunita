@@ -67,16 +67,6 @@ final class ContentValidator
             if ($hasReception && !isset($content->receptionLocation)) {
                 $errors['/receptionLocation'] = 'Reception map location is required';
             }
-            foreach (($content->sections ?? []) as $s => $section) {
-                if (($section->type ?? '') !== 'map' || !is_array($section->content->venues ?? null)) {
-                    continue;
-                }
-                foreach ($section->content->venues as $v => $venue) {
-                    if (!isset($venue->location)) {
-                        $errors["/sections/$s/content/venues/$v/location"] = 'Venue map location is required';
-                    }
-                }
-            }
         }
         $tz = $content->timezone ?? 'Asia/Manila';
         if (!in_array($tz, \DateTimeZone::listIdentifiers(), true)) {

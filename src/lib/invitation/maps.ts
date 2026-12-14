@@ -93,3 +93,44 @@ export function locationVenues(
 export function directionsBetween(from: GeoPoint, to: GeoPoint): string {
   return `https://www.google.com/maps/dir/?api=1&origin=${fixed(from.lat)},${fixed(from.lng)}&destination=${fixed(to.lat)},${fixed(to.lng)}&travelmode=driving`;
 }
+
+/**
+ * Moves a reception saved on the Location section by an earlier version (its
+ * `venues` list and `mainLabel`) into the reception fields in Details, where
+ * the host can now see and edit it. Returns the content unchanged when there
+ * is nothing to move.
+ */
+export function moveLegacyVenues<T extends {
+  venueLabel?: string;
+  receptionLabel?: string;
+  receptionName?: string;
+  receptionAddress?: string;
+  receptionLocation?: GeoPoint;
+  receptionMapUrl?: string;
+  sections: { type: string; content: unknown }[];
+}>(content: T): T {
+  const index = content.sections.findIndex((s) => s.type === "map");
+  if (index < 0) return content;
+  const section = content.sections[index] as { type: "map"; content: { mainLabel?: string; venues?: { label?: string; name?: string; address?: string; location?: GeoPoint; mapUrl?: string }[] } };
+  const venues = section.content.venues ?? [];
+  if (venues.length === 0 && !section.content.mainLabel) return content;
+  const hasReception = Boolean(content.receptionName || content.receptionAddress || content.receptionMapUrl || content.receptionLocation);
+  const [first, ...rest] = venues;
+  const next = { ...content };
+  if (first && !hasReception) {
+    next.receptionLabel = first.label;
+    next.receptionName = first.name;
+    next.receptionAddress = first.address;
+    next.receptionLocation = first.location;
+    next.receptionMapUrl = first.mapUrl;
+  }
+  if (section.content.mainLabel && !next.venueLabel) next.venueLabel = section.content.mainLabel;
+  const keep = first && !hasReception ? rest : venues;
+  const sectionContent = { ...section.content };
+  delete sectionContent.mainLabel;
+  delete sectionContent.venues;
+  next.sections = content.sections.map((s, i) =>
+    i === index ? { ...s, content: keep.length > 0 ? { ...sectionContent, venues: keep } : sectionContent } : s,
+  );
+  return next;
+}

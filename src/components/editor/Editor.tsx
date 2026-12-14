@@ -17,6 +17,7 @@ import { MAX_PHOTOS, uploadPhoto } from "./upload";
 import { PhotoSelect, SectionContentEditor } from "./SectionEditors";
 import { ShareLink } from "./ShareLink";
 import { GoogleMapsLinkField } from "./GoogleMapsLinkField";
+import { moveLegacyVenues } from "@/lib/invitation/maps";
 
 type Tab = "details" | "photos" | "rsvp" | "sections";
 type SaveState =
@@ -68,7 +69,7 @@ function timezones(current: string): string[] {
 export function Editor({ initial, publicUrl }: { initial: HostInvitation; publicUrl: string }) {
   const id = initial.id;
   const storageKey = `gunita:unsaved:${id}`;
-  const [content, setContent] = useState<InvitationContent>(initial.content);
+  const [content, setContent] = useState<InvitationContent>(() => moveLegacyVenues(initial.content));
   const [status, setStatus] = useState<InvitationStatus>(initial.status);
   const [tab, setTab] = useState<Tab>("details");
   const [openSection, setOpenSection] = useState<string | null>(null);
@@ -85,7 +86,10 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The editor renders only in the browser (see EditorLoader), so local storage is readable here.
-  const [restore, setRestore] = useState<InvitationContent | null>(() => readUnsaved(storageKey, initial));
+  const [restore, setRestore] = useState<InvitationContent | null>(() => {
+    const unsaved = readUnsaved(storageKey, initial);
+    return unsaved ? moveLegacyVenues(unsaved) : null;
+  });
   const [mobilePreview, setMobilePreview] = useState(false);
 
   const version = useRef(initial.version);

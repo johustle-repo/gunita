@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionLinks, directionsBetween, locationVenues } from "./maps";
+import { directionLinks, directionsBetween, locationVenues, moveLegacyVenues } from "./maps";
 import { toPreview } from "./preview";
 import { newInvitationContent } from "./template";
 
@@ -69,6 +69,24 @@ describe("reception venue", () => {
     expect(directionsBetween(venues[0].pin!, venues[1].pin!)).toBe(
       "https://www.google.com/maps/dir/?api=1&origin=16.065000,120.091900&destination=16.063248,120.106806&travelmode=driving",
     );
+  });
+});
+
+describe("older reception on the Location section", () => {
+  it("moves it into the reception fields in Details", () => {
+    const content = newInvitationContent();
+    const map = content.sections.find((s) => s.type === "map")!;
+    if (map.type === "map") map.content = { ...map.content, mainLabel: "Ceremony", venues: [{ id: "v1", label: "Reception", name: "Bilay Balai" }] };
+    const moved = moveLegacyVenues(content);
+    expect(moved).toMatchObject({ venueLabel: "Ceremony", receptionLabel: "Reception", receptionName: "Bilay Balai" });
+    const after = moved.sections.find((s) => s.type === "map");
+    expect(after?.type === "map" && after.content.venues).toBeFalsy();
+    expect(after?.type === "map" && after.content.mainLabel).toBeFalsy();
+  });
+
+  it("leaves content without old venues untouched", () => {
+    const content = newInvitationContent();
+    expect(moveLegacyVenues(content)).toBe(content);
   });
 });
 
