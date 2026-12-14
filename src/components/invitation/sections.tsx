@@ -513,9 +513,11 @@ const PinIcon = ({ size = 22 }: { size?: number }) => (
 );
 
 /** One venue: label, name, address, then direction buttons (from its pin) or its map link. */
-function VenueBlock({ venue, labels }: { venue: LocationVenue; labels: GuestLabels }) {
+function VenueBlock({ venue, labels, photo }: { venue: LocationVenue; labels: GuestLabels; photo?: Photo }) {
   const links = venue.pin ? directionLinks(venue.pin) : null;
   return (
+    <div>
+      {photo ? <PhotoImg photo={photo} className="mb-5 aspect-[16/9] w-full rounded-2xl object-cover" /> : null}
     <div className="flex items-start gap-4">
       <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
         <PinIcon />
@@ -552,6 +554,7 @@ function VenueBlock({ venue, labels }: { venue: LocationVenue; labels: GuestLabe
         ) : null}
       </div>
     </div>
+    </div>
   );
 }
 
@@ -583,7 +586,7 @@ export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: S
           <div className="divide-y divide-line">
             {venues.map((venue) => (
               <div key={venue.id} className="py-6 first:pt-0 last:pb-0">
-                <VenueBlock venue={venue} labels={labels} />
+                <VenueBlock venue={venue} labels={labels} photo={sectionPhoto(ctx, venue.photoId)} />
               </div>
             ))}
           </div>
@@ -622,6 +625,29 @@ export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: S
         </SectionFrame>
       ) : null}
     </>
+  );
+}
+
+// ------------------------------------------------------------------ text: free text and photos
+
+export function TextSection({ section, ctx }: { section: SectionOf<"text">; ctx: SectionContext }) {
+  const photos = (section.content.photoIds ?? []).map((id) => ctx.photos.get(id)).filter((p): p is Photo => !!p);
+  const text = section.content.text?.trim();
+  return (
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+      {text ? <RichText text={text} className="max-w-xl text-lg leading-relaxed" /> : null}
+      {photos.length > 0 ? (
+        <div className={`grid gap-3 ${text ? "mt-8" : ""} ${photos.length === 1 ? "" : "grid-cols-2"} ${photos.length >= 3 ? "sm:grid-cols-3" : ""}`}>
+          {photos.map((photo, i) => (
+            <PhotoImg
+              key={photo.id}
+              photo={photo}
+              className={`w-full rounded-2xl object-cover ${photos.length === 1 ? "aspect-[4/3]" : "aspect-square"} ${photos.length === 3 && i === 0 ? "col-span-2 sm:col-span-1" : ""}`}
+            />
+          ))}
+        </div>
+      ) : null}
+    </SectionFrame>
   );
 }
 

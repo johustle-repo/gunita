@@ -13,6 +13,7 @@ import {
   EntourageSection,
   FaqSection,
   GiftSection,
+  TextSection,
   MapSection,
   ScheduleSection,
   WelcomeSection,
@@ -35,6 +36,8 @@ function renderSection(section: Section, ctx: SectionContext) {
       return <FaqSection key={section.id} section={section} ctx={ctx} />;
     case "map":
       return <MapSection key={section.id} section={section} ctx={ctx} />;
+    case "text":
+      return <TextSection key={section.id} section={section} ctx={ctx} />;
     case "gift":
       return <GiftSection key={section.id} section={section} ctx={ctx} />;
     case "closing":
@@ -52,6 +55,8 @@ function hasContent(section: Section): boolean {
       return section.content.groups.some((g) => g.rows.some((r) => r.left || r.right));
     case "attire":
       return Boolean(section.content.intro) || section.content.groups.length > 0;
+    case "text":
+      return Boolean(section.content.text?.trim()) || (section.content.photoIds?.length ?? 0) > 0;
     case "gift":
       return section.content.message.trim().length > 0;
     case "closing":

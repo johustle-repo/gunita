@@ -14,9 +14,12 @@ export function withoutPhoto(content: InvitationContent, photoId: string): Invit
     ...content,
     photos: content.photos.filter((p) => p.id !== photoId),
     coverPhotoId: clear(content.coverPhotoId),
+    venuePhotoId: clear(content.venuePhotoId),
+    receptionPhotoId: clear(content.receptionPhotoId),
     sections: content.sections.map((s) => {
       const base = { ...s, heroPhotoId: clear(s.heroPhotoId) };
       if (base.type === "map") return { ...base, content: { ...base.content, mapPhotoId: clear(base.content.mapPhotoId) } };
+      if (base.type === "text") return { ...base, content: { ...base.content, photoIds: base.content.photoIds?.filter((id) => id !== photoId) } };
       if (base.type === "attire") {
         const groups = base.content.groups.map((g) => ({ ...g, photoId: clear(g.photoId), photoIds: g.photoIds?.filter((id) => id !== photoId) }));
         return { ...base, content: { ...base.content, groups } };

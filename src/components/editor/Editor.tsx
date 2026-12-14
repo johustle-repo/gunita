@@ -8,7 +8,7 @@ import { describeIssue, publishIssues, type Issue } from "@/lib/invitation/check
 import { toPreview } from "@/lib/invitation/preview";
 import { EVENT_TYPE_OPTIONS, defaultCelebrationLine } from "@/lib/invitation/event-types";
 import { THEME_IDS, THEME_INFO } from "@/lib/invitation/themes";
-import { attirePhotoIds, draftContentSchema, type InvitationContent, type Section } from "@/lib/invitation/schema";
+import { attirePhotoIds, draftContentSchema, type InvitationContent, type Section, type SectionType } from "@/lib/invitation/schema";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, move } from "./fields";
 import { PdfImport } from "./PdfImport";
@@ -17,6 +17,8 @@ import { MAX_PHOTOS, uploadPhoto } from "./upload";
 import { PhotoSelect, SectionContentEditor } from "./SectionEditors";
 import { ShareLink } from "./ShareLink";
 import { GoogleMapsLinkField } from "./GoogleMapsLinkField";
+import { PhotoPicker } from "./PhotoPickers";
+import { ADDABLE_SECTIONS, newSection } from "@/lib/invitation/template";
 import { moveLegacyVenues } from "@/lib/invitation/maps";
 
 type Tab = "details" | "photos" | "rsvp" | "sections";
@@ -272,6 +274,13 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
   const setRsvp = (p: Partial<InvitationContent["rsvp"]>) => update((c) => ({ ...c, rsvp: { ...c.rsvp, ...p } }));
   const setSection = (sectionId: string, next: Section) =>
     update((c) => ({ ...c, sections: c.sections.map((s) => (s.id === sectionId ? next : s)) }));
+  /** Uploads a photo into the invitation's photos (Photos tab) and returns its id. */
+  const uploadToLibrary = async (file: File, alt: string): Promise<string> => {
+    if (latest.current.photos.length >= MAX_PHOTOS) throw new Error(`You can have up to ${MAX_PHOTOS} photos. Delete one in the Photos tab first.`);
+    const photo = await uploadPhoto(id, file, alt);
+    update((c) => ({ ...c, photos: [...c.photos, photo] }));
+    return photo.id;
+  };
   /** Uploads a dress sample and attaches it to an attire group in one change, so edits made meanwhile are kept. */
   const addAttireSample = async (sectionId: string, groupId: string, file: File) => {
     if (content.photos.length >= MAX_PHOTOS) throw new Error(`You can have up to ${MAX_PHOTOS} photos. Delete one in the Photos tab first.`);
@@ -532,6 +541,15 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                     mapLabel="Venue location"
                     onChange={({ mapUrl, location }) => update((c) => ({ ...c, mapUrl: mapUrl ?? "", venueLocation: location }))}
                   />
+                  <PhotoPicker
+                    label="Venue photo (optional)"
+                    hint="Shown with the venue in the Location section."
+                    value={content.venuePhotoId}
+                    photos={content.photos}
+                    upload={uploadToLibrary}
+                    alt={content.venueName?.trim() || "Venue"}
+                    onChange={(photoId) => set("venuePhotoId", photoId)}
+                  />
                 </fieldset>
                 {showReception ? (
                   <fieldset className="space-y-3 rounded-xl border border-line bg-white p-4">
@@ -545,6 +563,15 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                       mapLabel="Reception location"
                       onChange={({ mapUrl, location }) => update((c) => ({ ...c, receptionMapUrl: mapUrl ?? "", receptionLocation: location }))}
                     />
+                    <PhotoPicker
+                      label="Reception photo (optional)"
+                      hint="Shown with the reception in the Location section."
+                      value={content.receptionPhotoId}
+                      photos={content.photos}
+                      upload={uploadToLibrary}
+                      alt={content.receptionName?.trim() || "Reception"}
+                      onChange={(photoId) => set("receptionPhotoId", photoId)}
+                    />
                     <p className="text-xs text-ink-soft">Guests see both places on one map, with the driving route from the venue to the reception.</p>
                     <button
                       type="button"
@@ -557,6 +584,7 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                           receptionAddress: undefined,
                           receptionMapUrl: "",
                           receptionLocation: undefined,
+                          receptionPhotoId: undefined,
                         }));
                       }}
                       className="text-xs text-red-700 hover:underline"
@@ -712,15 +740,38 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                                 photos: content.photos,
                                 eventDate: content.eventDate,
                                 addAttireSample: (groupId, file) => addAttireSample(section.id, groupId, file),
+                                upload: uploadToLibrary,
                               }}
                               onChange={(next) => setSection(section.id, next)}
                             />
+                            <div className="border-t border-line pt-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!window.confirm(`Delete the “${section.title || "Untitled"}” section? Its content will be removed (photos stay in the Photos tab).`)) return;
+                                  setOpenSection(null);
+                                  update((c) => ({ ...c, sections: c.sections.filter((s) => s.id !== section.id) }));
+                                }}
+                                className="text-sm text-red-700 hover:underline"
+                              >
+                                Delete section
+                              </button>
+                            </div>
                           </div>
                         ) : null}
                       </li>
                     );
                   })}
                 </ol>
+                <AddSectionMenu
+                  existing={content.sections.map((s) => s.type)}
+                  full={content.sections.length >= 20}
+                  onAdd={(type) => {
+                    const section = newSection(type);
+                    update((c) => ({ ...c, sections: [...c.sections, section] }));
+                    setOpenSection(section.id);
+                  }}
+                />
               </>
             ) : null}
           </div>
@@ -790,6 +841,44 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
           </div>
         </div>
       </dialog>
+    </div>
+  );
+}
+
+/** "Add section": the section types a host can add; Welcome, Location and Thank You only once. */
+function AddSectionMenu({ existing, full, onAdd }: { existing: SectionType[]; full: boolean; onAdd: (type: SectionType) => void }) {
+  const [open, setOpen] = useState(false);
+  const options = ADDABLE_SECTIONS.filter((o) => !o.single || !existing.includes(o.type));
+  if (full) return <p className="text-xs text-ink-soft">You have the most sections an invitation can have (20). Delete one to add another.</p>;
+  return (
+    <div className="rounded-xl border border-dashed border-line">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="w-full px-4 py-3 text-left text-sm font-medium hover:bg-paper-warm"
+      >
+        + Add section
+      </button>
+      {open ? (
+        <ul className="grid gap-2 border-t border-line p-3 sm:grid-cols-2">
+          {options.map((o) => (
+            <li key={o.type}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onAdd(o.type);
+                }}
+                className="h-full w-full rounded-lg border border-line bg-white px-3 py-2 text-left hover:border-ink"
+              >
+                <span className="block text-sm font-medium">{o.type === "text" ? "Text & photos" : o.title}</span>
+                <span className="block text-xs text-ink-soft">{o.hint}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

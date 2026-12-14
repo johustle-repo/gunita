@@ -1,4 +1,4 @@
-import type { EventType, InvitationContent } from "./schema";
+import type { EventType, InvitationContent, Section, SectionType } from "./schema";
 
 let counter = 0;
 /** Short unique ids for items inside one document. */
@@ -70,4 +70,42 @@ export function newInvitationContent(eventType: EventType = "wedding"): Invitati
       },
     ],
   };
+}
+
+/** Section types a host can add, with their default title. */
+export const ADDABLE_SECTIONS: { type: SectionType; title: string; hint: string; single?: boolean }[] = [
+  { type: "text", title: "Our Story", hint: "Text and photos, e.g. your story or a message" },
+  { type: "schedule", title: "Schedule", hint: "Times and places" },
+  { type: "entourage", title: "Entourage", hint: "Names in groups" },
+  { type: "attire", title: "Attire", hint: "Dress code, colors and samples" },
+  { type: "faq", title: "Before You Go", hint: "Questions and notes" },
+  { type: "gift", title: "Gifts", hint: "A note about gifts" },
+  { type: "welcome", title: "Welcome", hint: "Date, venue and countdown", single: true },
+  { type: "map", title: "Location", hint: "Venues, map and directions", single: true },
+  { type: "closing", title: "Thank You", hint: "A closing message", single: true },
+];
+
+/** A new, empty section of a type, shown to guests once it has content. */
+export function newSection(type: SectionType, title?: string): Section {
+  const base = { id: itemId("s"), title: title ?? ADDABLE_SECTIONS.find((s) => s.type === type)?.title ?? "Section", isVisible: true };
+  switch (type) {
+    case "welcome":
+      return { ...base, type, content: {} };
+    case "schedule":
+      return { ...base, type, content: { items: [] } };
+    case "entourage":
+      return { ...base, type, content: { groups: [] } };
+    case "attire":
+      return { ...base, type, content: { groups: [] } };
+    case "faq":
+      return { ...base, type, content: { items: [] } };
+    case "map":
+      return { ...base, type, content: { showMap: true } };
+    case "text":
+      return { ...base, type, content: { text: "" } };
+    case "gift":
+      return { ...base, type, content: { message: "" } };
+    case "closing":
+      return { ...base, type, content: { signoff: "With love,", ornament: true } };
+  }
 }

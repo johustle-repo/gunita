@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { attirePhotoIds, type AttireGroup, type Photo, type Section, type SectionOf } from "@/lib/invitation/schema";
 import { shadesOf } from "@/lib/invitation/shades";
 import { itemId } from "@/lib/invitation/template";
+import { PhotoListPicker, type UploadToLibrary } from "./PhotoPickers";
 import { AddButton, DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
 
 type Update<T extends Section["type"]> = (content: SectionOf<T>["content"]) => void;
@@ -12,6 +13,8 @@ type Ctx = {
   eventDate?: string;
   /** Uploads a photo and adds it to an attire group of this section. */
   addAttireSample?: (groupId: string, file: File) => Promise<void>;
+  /** Uploads a photo into the invitation's photos; returns its id. */
+  upload?: UploadToLibrary;
 };
 
 const card = "rounded-xl border border-line bg-white p-4";
@@ -382,6 +385,27 @@ function MapEditor({ section, update, ctx }: { section: SectionOf<"map">; update
   );
 }
 
+function TextEditor({ section, update, ctx }: { section: SectionOf<"text">; update: Update<"text">; ctx: Ctx }) {
+  const c = section.content;
+  return (
+    <div className="space-y-3">
+      <TextArea label="Text" rows={6} value={c.text} onChange={(v) => update({ ...c, text: v })} hint="Use *stars* for emphasis. Leave a blank line between paragraphs." />
+      {ctx.upload ? (
+        <PhotoListPicker
+          label="Photos"
+          hint="Up to 6, shown under the text."
+          value={c.photoIds ?? []}
+          photos={ctx.photos}
+          upload={ctx.upload}
+          alt={section.title}
+          max={6}
+          onChange={(ids) => update({ ...c, photoIds: ids })}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function GiftEditor({ section, update }: { section: SectionOf<"gift">; update: Update<"gift"> }) {
   return (
     <div className="space-y-3">
@@ -420,6 +444,8 @@ export function SectionContentEditor({ section, onChange, ctx }: { section: Sect
       return <FaqEditor section={section} update={(content) => onChange({ ...section, content })} />;
     case "map":
       return <MapEditor section={section} ctx={ctx} update={(content) => onChange({ ...section, content })} />;
+    case "text":
+      return <TextEditor section={section} ctx={ctx} update={(content) => onChange({ ...section, content })} />;
     case "gift":
       return <GiftEditor section={section} update={(content) => onChange({ ...section, content })} />;
     case "closing":

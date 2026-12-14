@@ -9,6 +9,7 @@ const SECTION_NAMES: Record<string, string> = {
   attire: "Attire",
   faq: "Before You Go",
   map: "Location",
+  text: "Text",
   gift: "Gifts",
   closing: "Thank You",
 };

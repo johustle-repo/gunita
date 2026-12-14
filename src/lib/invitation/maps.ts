@@ -32,6 +32,8 @@ export type LocationVenue = {
   pin?: GeoPoint;
   /** A map link without coordinates (e.g. a short share link). */
   mapUrl?: string;
+  /** Photo of the place (an id from the invitation's photos). */
+  photoId?: string;
 };
 
 type VenueFields = Pick<
@@ -46,6 +48,8 @@ type VenueFields = Pick<
   | "receptionAddress"
   | "receptionLocation"
   | "receptionMapUrl"
+  | "venuePhotoId"
+  | "receptionPhotoId"
 >;
 
 /**
@@ -68,6 +72,7 @@ export function locationVenues(
     // The Details pin, else coordinates in the Details map link or the Location section's older directions link.
     pin: venuePin({ venueLocation: inv.venueLocation, mapUrl: inv.mapUrl }) ?? pinFromMapUrl(content.directionsUrl),
     mapUrl: inv.mapUrl || content.directionsUrl || undefined,
+    photoId: inv.venuePhotoId,
   };
   const reception: LocationVenue = {
     id: "reception",
@@ -76,6 +81,7 @@ export function locationVenues(
     address: t(inv.receptionAddress),
     pin: inv.receptionLocation ?? pinFromMapUrl(inv.receptionMapUrl),
     mapUrl: inv.receptionMapUrl || undefined,
+    photoId: inv.receptionPhotoId,
   };
   const extra: LocationVenue[] = (content.venues ?? []).map((v) => ({
     id: v.id,
@@ -85,7 +91,7 @@ export function locationVenues(
     pin: v.location ?? pinFromMapUrl(v.mapUrl),
     mapUrl: v.mapUrl || undefined,
   }));
-  const shown = [main, reception, ...extra].filter((v) => v.name || v.address || v.pin || v.mapUrl);
+  const shown = [main, reception, ...extra].filter((v) => v.name || v.address || v.pin || v.mapUrl || v.photoId);
   return shown.length > 1 ? shown : shown.map((v) => ({ ...v, label: undefined }));
 }
 

@@ -165,6 +165,12 @@ function build(mode: SchemaMode) {
         venues: z.array(extraVenue).max(4).optional(),
       }),
     }),
+    // Free text with photos (e.g. "Our Story"); an empty one is simply not shown.
+    z.object({
+      ...base,
+      type: z.literal("text"),
+      content: z.object({ text: long.optional(), photoIds: z.array(itemId).max(6).optional() }),
+    }),
     // A gift note may be empty in a draft; an empty one is simply not shown.
     z.object({ ...base, type: z.literal("gift"), content: z.object({ message: long }) }),
     z.object({
@@ -226,6 +232,9 @@ function build(mode: SchemaMode) {
     receptionAddress: short.optional(),
     receptionLocation: geoPointSchema.optional(),
     receptionMapUrl: optionalUrl,
+    /** Photos shown on the venue and reception cards (Location section). */
+    venuePhotoId: itemId.optional(),
+    receptionPhotoId: itemId.optional(),
     /**
      * The full address, map pin and map link are only shown to guests when the
      * host turns this on (the API strips them otherwise).
