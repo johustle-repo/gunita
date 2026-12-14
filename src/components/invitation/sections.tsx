@@ -320,13 +320,19 @@ function GroupLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function EntourageGroupView({ group }: { group: EntourageGroup }) {
+function EntourageGroupView({ group, full }: { group: EntourageGroup; full: boolean }) {
   const rows = group.rows.filter((row) => row.left || row.right);
   if (rows.length === 0) return null;
+  // A full-width list of four or more names flows into two columns (e.g. each family's parents side by side).
+  const twoCols = full && group.layout === "list" && rows.length >= 4;
   return (
-    <div className={`rounded-2xl border border-line bg-paper p-6 text-center ${group.width === "half" ? "" : "sm:col-span-2"}`}>
+    <div className={`rounded-2xl border border-line bg-paper p-6 text-center ${full ? "col-span-full" : ""}`}>
       <GroupLabel>{group.title}</GroupLabel>
-      <ul className={`mt-4 ${group.layout === "pairs" ? "space-y-3" : "space-y-1.5"}`}>
+      <ul
+        className={`mt-4 ${
+          group.layout === "pairs" ? "space-y-3" : twoCols ? "mx-auto max-w-2xl gap-x-10 sm:columns-2 [&>li]:break-inside-avoid [&>li]:py-1" : "space-y-1.5"
+        }`}
+      >
         {rows.map((row) =>
           group.layout === "pairs" ? (
             <li key={row.id}>
@@ -353,11 +359,27 @@ function EntourageGroupView({ group }: { group: EntourageGroup }) {
 export function EntourageSection({ section, ctx }: { section: SectionOf<"entourage">; ctx: SectionContext }) {
   if (section.content.groups.every((g) => g.rows.length === 0)) return null;
   const photo = sectionPhoto(ctx, section.heroPhotoId);
+  const groups = section.content.groups.filter((g) => g.rows.some((r) => r.left || r.right));
+  // Half-width cards pair up in order; one left without a partner takes the whole row.
+  const full = new Set<string>();
+  let run: string[] = [];
+  const closeRun = () => {
+    if (run.length % 2 === 1) full.add(run[run.length - 1]);
+    run = [];
+  };
+  for (const g of groups) {
+    if (g.width === "half") run.push(g.id);
+    else {
+      closeRun();
+      full.add(g.id);
+    }
+  }
+  closeRun();
   return (
     <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={photo}>
       <div className={`grid grid-cols-1 gap-4 ${cardCols(photo)}`}>
-        {section.content.groups.map((group) => (
-          <EntourageGroupView key={group.id} group={group} />
+        {groups.map((group) => (
+          <EntourageGroupView key={group.id} group={group} full={full.has(group.id)} />
         ))}
       </div>
     </SectionFrame>
