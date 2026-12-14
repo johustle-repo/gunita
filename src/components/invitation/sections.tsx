@@ -78,6 +78,7 @@ function SectionFrame({
   title,
   eyebrow,
   photo,
+  photoFit = "cover",
   hideTitle = false,
   children,
 }: {
@@ -85,12 +86,55 @@ function SectionFrame({
   ctx: SectionContext;
   title: string;
   eyebrow?: string;
+  /** Large arched picture on the left, laid out like the cover. */
   photo?: Photo;
+  /** "contain" shows the whole picture (illustrations with lettering); "cover" fills the arch. */
+  photoFit?: "cover" | "contain";
   hideTitle?: boolean;
   children: React.ReactNode;
 }) {
   const number = ctx.numbers.get(id);
   const tone = ctx.tones.get(id) === "warm" ? "inv-weave" : "bg-paper";
+  if (photo && !hideTitle) {
+    return (
+      <section
+        id={id}
+        data-section
+        aria-labelledby={`${id}-h`}
+        className={`flex min-h-svh snap-start flex-col justify-center px-6 pt-24 pb-20 sm:px-10 ${tone}`}
+      >
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] lg:gap-20">
+          <div className="inv-arch-outline mx-auto w-[min(100%,22rem)] lg:w-full lg:max-w-[26rem]">
+            <div className="inv-arch relative aspect-[4/5] overflow-hidden bg-paper shadow-[0_30px_60px_-30px_rgba(0,0,0,0.45)]">
+              {photoFit === "contain" ? (
+                // Inset below the arch's curve so an illustration's edges and lettering stay visible.
+                <PhotoImg photo={photo} className="absolute inset-x-[7%] top-[16%] h-[79%] w-[86%] object-contain" />
+              ) : (
+                <PhotoImg photo={photo} className="absolute inset-0 h-full w-full object-cover" />
+              )}
+            </div>
+          </div>
+          <div className="min-w-0">
+            <div className="mb-8 flex items-end gap-4 sm:gap-6">
+              {number ? (
+                <span aria-hidden className="inv-num">
+                  {number}
+                </span>
+              ) : null}
+              <div className="pb-1">
+                {eyebrow ? <p className="text-xs font-medium tracking-[0.28em] text-accent uppercase">{eyebrow}</p> : null}
+                <h2 id={`${id}-h`} tabIndex={-1} className="font-display text-4xl leading-tight font-medium outline-none sm:text-5xl">
+                  {title}
+                </h2>
+              </div>
+            </div>
+            <div aria-hidden className="inv-band mb-10 w-full max-w-[14rem]" />
+            {children}
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       id={id}
@@ -105,25 +149,18 @@ function SectionFrame({
             {title}
           </h2>
         ) : (
-          <div className="mb-10 flex items-end justify-between gap-6">
-            <div className="flex items-end gap-4 sm:gap-6">
-              {number ? (
-                <span aria-hidden className="inv-num">
-                  {number}
-                </span>
-              ) : null}
-              <div className="pb-1">
-                {eyebrow ? <p className="text-xs font-medium tracking-[0.28em] text-accent uppercase">{eyebrow}</p> : null}
-                <h2 id={`${id}-h`} tabIndex={-1} className="font-display text-4xl leading-tight font-medium outline-none sm:text-5xl">
-                  {title}
-                </h2>
-              </div>
-            </div>
-            {photo ? (
-              <div className="inv-arch-outline hidden shrink-0 sm:block">
-                <PhotoImg photo={photo} className="inv-arch h-36 w-28 object-cover sm:h-44 sm:w-36" />
-              </div>
+          <div className="mb-10 flex items-end gap-4 sm:gap-6">
+            {number ? (
+              <span aria-hidden className="inv-num">
+                {number}
+              </span>
             ) : null}
+            <div className="pb-1">
+              {eyebrow ? <p className="text-xs font-medium tracking-[0.28em] text-accent uppercase">{eyebrow}</p> : null}
+              <h2 id={`${id}-h`} tabIndex={-1} className="font-display text-4xl leading-tight font-medium outline-none sm:text-5xl">
+                {title}
+              </h2>
+            </div>
           </div>
         )}
         {hideTitle ? null : <div aria-hidden className="inv-band mb-12 w-full max-w-[14rem]" />}
@@ -135,6 +172,9 @@ function SectionFrame({
 
 const sectionPhoto = (ctx: SectionContext, id?: string) => (id ? ctx.photos.get(id) : undefined);
 
+/** Two card columns, or one on laptops when a photo takes the left half. */
+const cardCols = (photo?: Photo) => (photo ? "sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2" : "sm:grid-cols-2");
+
 const pill =
   "inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-4 py-2 text-sm hover:border-accent hover:text-accent";
 
@@ -145,11 +185,12 @@ export function WelcomeSection({ section, ctx }: { section: SectionOf<"welcome">
   const start = eventInstant(inv.eventDate, inv.startTime, inv.timezone);
   const end = eventEnd(inv.eventDate, inv.startTime, inv.endTime, inv.timezone);
   const parts = dateParts(inv.eventDate, inv.timezone, inv.locale);
+  const photo = sectionPhoto(ctx, section.heroPhotoId);
   return (
-    <SectionFrame id={section.id} ctx={ctx} title={section.title} eyebrow={labels.saveTheDate} photo={sectionPhoto(ctx, section.heroPhotoId)}>
-      <div className="grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14">
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} eyebrow={labels.saveTheDate} photo={photo}>
+      <div className={`grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14 ${photo ? "lg:grid-cols-1 lg:gap-8 xl:grid-cols-[auto_1fr] xl:gap-10" : ""}`}>
         {/* Calendar leaf */}
-        <div className="mx-auto w-56 overflow-hidden rounded-2xl border border-line bg-paper text-center shadow-[0_20px_40px_-25px_rgba(0,0,0,0.4)]">
+        <div className={`mx-auto w-56 overflow-hidden rounded-2xl ${photo ? "lg:mx-0" : ""} border border-line bg-paper text-center shadow-[0_20px_40px_-25px_rgba(0,0,0,0.4)]`}>
           <p className="bg-accent py-2.5 text-sm font-medium tracking-[0.25em] text-accent-ink uppercase">{parts.month}</p>
           <p className="font-display pt-4 text-[5.5rem] leading-none">{parts.day}</p>
           <p className="pt-2 text-sm tracking-[0.2em] text-ink-soft uppercase">{parts.weekday}</p>
@@ -306,9 +347,10 @@ function EntourageGroupView({ group }: { group: EntourageGroup }) {
 
 export function EntourageSection({ section, ctx }: { section: SectionOf<"entourage">; ctx: SectionContext }) {
   if (section.content.groups.every((g) => g.rows.length === 0)) return null;
+  const photo = sectionPhoto(ctx, section.heroPhotoId);
   return (
-    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={photo}>
+      <div className={`grid grid-cols-1 gap-4 ${cardCols(photo)}`}>
         {section.content.groups.map((group) => (
           <EntourageGroupView key={group.id} group={group} />
         ))}
@@ -349,10 +391,12 @@ function AttireGroupView({ group, photo }: { group: AttireGroup; photo?: Photo }
 export function AttireSection({ section, ctx }: { section: SectionOf<"attire">; ctx: SectionContext }) {
   const { intro, groups } = section.content;
   if (!intro && groups.length === 0) return null;
+  const feature = sectionPhoto(ctx, section.heroPhotoId);
   return (
-    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={feature} photoFit="contain">
       {intro ? <RichText text={intro} className="max-w-xl text-lg leading-relaxed" /> : null}
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      {/* Beside the picture there is room for one card per row on laptops. */}
+      <div className={`mt-8 grid gap-4 ${cardCols(feature)}`}>
         {groups.map((group) => (
           <AttireGroupView key={group.id} group={group} photo={group.photoId ? ctx.photos.get(group.photoId) : undefined} />
         ))}
@@ -366,9 +410,10 @@ export function AttireSection({ section, ctx }: { section: SectionOf<"attire">; 
 export function FaqSection({ section, ctx }: { section: SectionOf<"faq">; ctx: SectionContext }) {
   const items = section.content.items;
   if (items.length === 0) return null;
+  const photo = sectionPhoto(ctx, section.heroPhotoId);
   return (
-    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
-      <ul className="grid gap-4 sm:grid-cols-2">
+    <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={photo}>
+      <ul className={`grid gap-4 ${cardCols(photo)}`}>
         {items.map((item) => (
           <li key={item.id} className="flex gap-4 rounded-2xl border border-line bg-paper p-5 leading-relaxed">
             <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper-warm text-xl">
