@@ -40,5 +40,11 @@ describe("location venues", () => {
       ["Reception", "Villa Hall", true],
     ]);
   });
-});
 
+  it("reads the pin from a full Google Maps place link in the directions link", () => {
+    const url =
+      "https://www.google.com/maps/place/Bilay+Balai/@16.0632483,120.1068058,1083m/data=!3m2!1e3!4b1!4m6!3m5!1s0x3393e10060dc2d4f:0x44a3a875a31ed134!8m2!3d16.0632483!4d120.1068058!16s%2Fg%2F11wntqt2dc?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D";
+    const [main] = locationVenues({ venueName: "Bilay Balai" }, { directionsUrl: url });
+    expect(main.pin).toEqual({ lat: 16.0632483, lng: 120.1068058, zoom: 16 });
+  });
+});

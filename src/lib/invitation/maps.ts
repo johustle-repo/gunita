@@ -54,7 +54,8 @@ export function locationVenues(
     label: extra.length > 0 ? content.mainLabel?.trim() || undefined : undefined,
     name: inv.venueName || undefined,
     address: inv.venueAddress || undefined,
-    pin: venuePin(inv),
+    // The Details pin, else coordinates in the Details map link or the Location section's directions link.
+    pin: venuePin(inv) ?? pinFromMapUrl(content.directionsUrl),
     mapUrl: content.directionsUrl || inv.mapUrl || undefined,
   };
   const hasMain = Boolean(main.name || main.address || main.pin || main.mapUrl);
