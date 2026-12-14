@@ -11,6 +11,7 @@ import { THEME_IDS, THEME_INFO } from "@/lib/invitation/themes";
 import { draftContentSchema, type InvitationContent, type Section } from "@/lib/invitation/schema";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
+import { PdfImport } from "./PdfImport";
 import { PhotosPanel } from "./PhotosPanel";
 import { PhotoSelect, SectionContentEditor } from "./SectionEditors";
 import { ShareLink } from "./ShareLink";
@@ -454,6 +455,7 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
           <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-4 p-4 pb-24">
             {tab === "details" ? (
               <>
+                <PdfImport invitationId={id} getContent={() => latest.current} onChange={update} />
                 <SelectField label="Celebration type" value={content.eventType} options={EVENT_TYPE_OPTIONS} onChange={(v) => set("eventType", v)} />
                 {content.eventType === "other" ? (
                   <TextField

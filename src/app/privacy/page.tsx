@@ -15,6 +15,10 @@ export default function PrivacyPage() {
         To create an account we store your name and email address. We use your email only to send sign-in links and
         important account messages.
       </p>
+      <p className="mt-4">
+        If you use &ldquo;Fill from a PDF&rdquo;, the text of the PDF you choose (including any names in it) is sent to
+        Groq, an AI service, only to read the invitation details. Gunita does not keep the PDF.
+      </p>
       <h2 className="mt-8 text-lg font-semibold">Guests</h2>
       <p className="mt-2">
         RSVP answers (name, attendance, party size, and any optional contact or message) are visible only to the host
