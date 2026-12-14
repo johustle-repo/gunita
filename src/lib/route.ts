@@ -18,10 +18,14 @@ export async function drivingRoute(from: string, to: string): Promise<DrivingRou
   const [fLat, fLng] = from.split(",");
   const [tLat, tLng] = to.split(",");
   const url = `${ENDPOINT}/route/v1/driving/${fLng},${fLat};${tLng},${tLat}?overview=full&geometries=geojson&alternatives=false&steps=false`;
-  const response = await fetch(url, {
-    headers: { "User-Agent": "Gunita invitations (route between venues)", Referer: siteUrl() },
-    signal: AbortSignal.timeout(10000),
-  });
+  const request = () =>
+    fetch(url, {
+      headers: { "User-Agent": "Gunita invitations (route between venues)", Referer: siteUrl() },
+      signal: AbortSignal.timeout(9000),
+    });
+  // The free router is sometimes slow: one retry.
+  let response = await request().catch(() => null);
+  if (!response?.ok) response = await request();
   if (!response.ok) throw new Error(`router ${response.status}`);
   const data = (await response.json()) as {
     code?: string;

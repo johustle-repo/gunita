@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap, Marker, StyleSpecification } from "maplibre-gl";
 import type { GeoPoint } from "@/lib/invitation/schema";
+import { fetchRoute } from "./route-client";
 
 /**
  * Map style: OpenFreeMap's vector map of current OpenStreetMap data (free, no
@@ -41,7 +42,6 @@ const PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="46" 
 export type MapPin = { point: GeoPoint; label?: string };
 export type RouteSummary = { distance: number; duration: number };
 
-type RouteData = RouteSummary & { coordinates: [number, number][] };
 
 const ROUTE_SOURCE = "venue-route";
 
@@ -255,9 +255,9 @@ export default function OsmMap({
       tryDraw();
     };
     const color = () => getComputedStyle(container.current ?? document.body).getPropertyValue("--accent").trim() || "#4d6788";
-    fetch(`/api/route?from=${a.point.lat},${a.point.lng}&to=${b.point.lat},${b.point.lng}`)
-      .then((r) => (r.ok ? (r.json() as Promise<RouteData>) : Promise.reject(new Error(String(r.status)))))
+    fetchRoute(a.point, b.point)
       .then((data) => {
+        if (!data) throw new Error("no route");
         if (cancelled) return;
         setSummary({ distance: data.distance, duration: data.duration });
         whenReady((m) => drawRoute(m, data.coordinates, color(), false));

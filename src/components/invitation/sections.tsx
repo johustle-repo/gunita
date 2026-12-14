@@ -14,6 +14,7 @@ import {
 import { MonogramSeal, RsvpButton } from "./InvitationShell";
 import { AddToCalendar, CopyText, Countdown } from "./widgets";
 import { LazyOsmMap } from "@/components/maps/LazyOsmMap";
+import { RouteConnector } from "@/components/maps/RouteConnector";
 import { directionLinks, directionsBetween, locationVenues, type LocationVenue } from "@/lib/invitation/maps";
 import type { MapPin } from "@/components/maps/OsmMap";
 
@@ -512,56 +513,102 @@ const PinIcon = ({ size = 22 }: { size?: number }) => (
   </svg>
 );
 
-/** One venue: label, name, address, then direction buttons (from its pin) or its map link. */
-function VenueBlock({ venue, labels, photo }: { venue: LocationVenue; labels: GuestLabels; photo?: Photo }) {
+/** Small icon for the venue card's action pills. */
+const ArrowOut = () => (
+  <svg aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M7 17 17 7M9 7h8v8" />
+  </svg>
+);
+
+/**
+ * One venue as a card: an arch-topped photo, a numbered label (when there is
+ * more than one venue), the name and address, then direction and copy pills.
+ */
+function VenueCard({
+  venue,
+  number,
+  labels,
+  photo,
+  wide,
+}: {
+  venue: LocationVenue;
+  number?: string;
+  labels: GuestLabels;
+  photo?: Photo;
+  /** A lone venue: photo beside the details on wide screens. */
+  wide?: boolean;
+}) {
   const links = venue.pin ? directionLinks(venue.pin) : null;
   return (
-    <div>
-      {photo ? <PhotoImg photo={photo} className="mb-5 aspect-[16/9] w-full rounded-2xl object-cover" /> : null}
-    <div className="flex items-start gap-4">
-      <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
-        <PinIcon />
-      </span>
-      <div className="min-w-0 flex-1">
-        {venue.label ? <p className="text-xs font-semibold tracking-[0.2em] text-accent uppercase">{venue.label}</p> : null}
-        {venue.name ? <p className={`font-display text-2xl break-words ${venue.label ? "mt-1" : ""}`}>{venue.name}</p> : null}
-        {venue.address ? <p className="mt-1 break-words text-ink-soft">{venue.address}</p> : null}
-        {links ? (
-          <div className="mt-4">
-            <p className="text-sm text-ink-soft">{labels.getDirections}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {[
-                ["Google Maps", links.google],
-                ["Waze", links.waze],
-                ["OpenStreetMap", links.osm],
-              ].map(([name, href]) => (
-                <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={pill}>
-                  {name}
-                </a>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {(venue.mapUrl && !links) || venue.address ? (
-          <div className="mt-4 flex flex-wrap items-start gap-x-8 gap-y-3">
-            {venue.mapUrl && !links ? (
-              <a href={venue.mapUrl} target="_blank" rel="noopener noreferrer" className="inv-link">
-                {labels.openMap}
-              </a>
+    <article className={`flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-paper shadow-[0_20px_40px_-30px_rgba(0,0,0,0.35)] ${wide && photo ? "@2xl:flex-row" : ""}`}>
+      {photo ? (
+        <div className={`p-3 pb-0 ${wide ? "@2xl:w-1/2 @2xl:pb-3" : ""}`}>
+          <PhotoImg photo={photo} className={`inv-arch-wide aspect-[4/3] w-full object-cover ${wide ? "@2xl:h-full" : ""}`} />
+        </div>
+      ) : (
+        <div aria-hidden className="inv-band mx-6 mt-6 opacity-40" />
+      )}
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        {venue.label || number ? (
+          <div className="flex items-center gap-3">
+            {number ? (
+              <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-accent/60 text-xs font-semibold text-accent tabular-nums">
+                {number}
+              </span>
             ) : null}
-            {venue.address ? <CopyText text={venue.address} labels={labels} /> : null}
+            {venue.label ? <p className="text-xs font-semibold tracking-[0.24em] text-accent uppercase">{venue.label}</p> : null}
           </div>
         ) : null}
+        {venue.name ? <h3 className="font-display mt-3 text-2xl leading-snug break-words sm:text-[1.7rem]">{venue.name}</h3> : null}
+        {venue.address ? (
+          <p className="mt-2 flex items-start gap-2 text-sm leading-relaxed break-words text-ink-soft">
+            <span className="mt-0.5 shrink-0 text-accent">
+              <PinIcon size={16} />
+            </span>
+            {venue.address}
+          </p>
+        ) : null}
+        <div className="mt-auto pt-5">
+          {links ? (
+            <>
+              <p className="text-xs text-ink-soft">{labels.getDirections}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {[
+                  ["Google Maps", links.google],
+                  ["Waze", links.waze],
+                  ["OpenStreetMap", links.osm],
+                ].map(([name, href]) => (
+                  <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={pillSm}>
+                    {name}
+                    <ArrowOut />
+                  </a>
+                ))}
+              </div>
+            </>
+          ) : venue.mapUrl ? (
+            <a href={venue.mapUrl} target="_blank" rel="noopener noreferrer" className={pillSm}>
+              {labels.openMap}
+              <ArrowOut />
+            </a>
+          ) : null}
+          {venue.address ? (
+            <div className="mt-3">
+              <CopyText text={venue.address} labels={labels} buttonClassName={`${pillSm} gap-1.5`} />
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
-    </div>
+    </article>
   );
 }
 
+const pillSm =
+  "inline-flex items-center gap-1 rounded-full border border-ink/15 bg-paper px-3 py-1.5 text-xs font-medium hover:border-accent hover:text-accent";
+
 /**
- * Location: the venues (e.g. ceremony and reception) with direction buttons,
- * and an OpenStreetMap map with every pin and the driving route between the
- * first two. The host's own map image, if any, gets a screen of its own.
+ * Location: the venues as numbered cards (side by side on wide screens) joined
+ * by the drive between them, then an OpenStreetMap map with every pin and the
+ * route. The host's own map image, if any, gets a screen of its own.
  */
 export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: SectionContext }) {
   const { invitation: inv, labels, photos } = ctx;
@@ -571,44 +618,59 @@ export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: S
   const showMap = pins.length > 0 && (section.content.showMap ?? true);
   if (!mapPhoto && venues.length === 0 && !section.content.note) return null;
   const place = venues.map((v) => v.name || v.address).filter(Boolean).join(" · ") || inv.hostNames;
-  const [first, second] = venues.filter((v) => v.pin);
-  const between =
-    first?.pin && second?.pin
-      ? {
-          href: directionsBetween(first.pin, second.pin),
-          text: fill(labels.routeDirections, { from: first.label || first.name || "", to: second.label || second.name || "" }),
-        }
-      : null;
+  const several = venues.length > 1;
+  const pair = venues.length === 2 && venues[0].pin && venues[1].pin ? ([venues[0], venues[1]] as const) : null;
+  const card = (venue: LocationVenue, i: number) => (
+    <VenueCard
+      key={venue.id}
+      venue={venue}
+      number={several ? String(i + 1).padStart(2, "0") : undefined}
+      labels={labels}
+      photo={sectionPhoto(ctx, venue.photoId)}
+      wide={!several}
+    />
+  );
   return (
     <>
       <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
-        <div className="rounded-3xl border border-line bg-paper p-5 sm:p-8">
-          <div className="divide-y divide-line">
-            {venues.map((venue) => (
-              <div key={venue.id} className="py-6 first:pt-0 last:pb-0">
-                <VenueBlock venue={venue} labels={labels} photo={sectionPhoto(ctx, venue.photoId)} />
-              </div>
-            ))}
-          </div>
+        <div className="@container">
+          {pair ? (
+            <div className="grid gap-2 @2xl:grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] @2xl:gap-0">
+              {card(pair[0], 0)}
+              <RouteConnector
+                from={pair[0].pin!}
+                to={pair[1].pin!}
+                template={labels.routeChip}
+                directionsHref={directionsBetween(pair[0].pin!, pair[1].pin!)}
+                directionsLabel={fill(labels.routeDirections, { from: pair[0].label || pair[0].name || "", to: pair[1].label || pair[1].name || "" })}
+                shortLabel={labels.directions}
+              />
+              {card(pair[1], 1)}
+            </div>
+          ) : (
+            <div className={`grid gap-5 ${several ? "@2xl:grid-cols-2" : ""}`}>{venues.map(card)}</div>
+          )}
+
+          {section.content.note ? (
+            <div className="mt-6 flex items-start gap-3 rounded-2xl bg-paper-warm/70 px-5 py-4">
+              <span aria-hidden className="mt-1 text-accent">
+                <PinIcon size={18} />
+              </span>
+              <RichText text={section.content.note} className="leading-relaxed" />
+            </div>
+          ) : null}
+
           {showMap ? (
-            <div className="mt-6">
+            <div className="mt-6 rounded-3xl border border-line bg-paper p-2 sm:p-3">
               <LazyOsmMap
                 pins={pins}
                 label={fill(labels.mapOf, { place })}
                 route={pins.length >= 2}
                 routeLabel={labels.routeChip}
-                className="h-[46svh] min-h-72 sm:h-[50svh]"
+                className="h-[46svh] min-h-72 sm:h-[52svh]"
               />
             </div>
           ) : null}
-          {between ? (
-            <div className="mt-4">
-              <a href={between.href} target="_blank" rel="noopener noreferrer" className="inv-link">
-                {between.text} ↗
-              </a>
-            </div>
-          ) : null}
-          {section.content.note ? <RichText text={section.content.note} className="mt-6 max-w-xl leading-relaxed" /> : null}
           {mapPhoto ? (
             <div className="mt-6">
               <a href={`#${mapsScreenId(section.id)}`} className="inv-link">

@@ -220,6 +220,10 @@ body {
 .inv-arch {
   border-radius: 999px 999px 1.25rem 1.25rem;
 }
+/* A wide photo with an arched top (venue cards). */
+.inv-arch-wide {
+  border-radius: 50% 50% 1.25rem 1.25rem / 24% 24% 1.25rem 1.25rem;
+}
 .inv-arch-outline {
   position: relative;
 }

@@ -90,7 +90,7 @@ export function AddToCalendar({
   );
 }
 
-export function CopyText({ text, labels }: { text: string; labels: GuestLabels }) {
+export function CopyText({ text, labels, buttonClassName = "inv-link" }: { text: string; labels: GuestLabels; buttonClassName?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
     try {
@@ -102,8 +102,8 @@ export function CopyText({ text, labels }: { text: string; labels: GuestLabels }
     setTimeout(() => setState("idle"), 4000);
   };
   return (
-    <span className="inline-flex flex-col items-center">
-      <button type="button" onClick={copy} className="inv-link">
+    <span className="inline-flex flex-col items-start">
+      <button type="button" onClick={copy} className={buttonClassName}>
         {labels.copyAddress}
       </button>
       <span role="status" className="mt-1 text-xs text-ink-soft">
