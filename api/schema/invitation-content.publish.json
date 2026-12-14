@@ -742,6 +742,78 @@
                   "showMap": {
                     "default": true,
                     "type": "boolean"
+                  },
+                  "mainLabel": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "venues": {
+                    "maxItems": 4,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64,
+                          "pattern": "^[A-Za-z0-9_-]+$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "address": {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        "location": {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            "lng": {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            "zoom": {
+                              "default": 16,
+                              "type": "integer",
+                              "minimum": 3,
+                              "maximum": 19
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ]
+                        },
+                        "mapUrl": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2048,
+                              "pattern": "^https?:\\/\\/[^\\s<>\"'`]+$"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ]
+                    }
                   }
                 }
               }

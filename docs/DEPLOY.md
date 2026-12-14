@@ -130,14 +130,13 @@ TLS, never deletes anything and never touches uploaded photos.
 
 ## Maps (OpenStreetMap)
 
-Venue maps use OpenStreetMap tiles and Nominatim address search, with no account
-or API key. Both are free community services with usage policies
-(https://operations.osmfoundation.org/policies/tiles/ and
-https://operations.osmfoundation.org/policies/nominatim/). Gunita follows them:
-the map is credited, search runs only when a host presses Search, at most once
-per second, and results are cached. If Gunita grows to heavy traffic, set
-`NEXT_PUBLIC_MAP_TILE_URL` and `GEOCODER_URL` in Vercel to a commercial
-OpenStreetMap provider.
+Venue maps are MapLibre vector maps of current OpenStreetMap data from
+OpenFreeMap (https://openfreemap.org, free, no account or API key, refreshed
+weekly), and address search uses Nominatim
+(https://operations.osmfoundation.org/policies/nominatim/). The map is credited,
+search runs only when a host presses Search, at most once per second, and
+results are cached. To change provider, set `NEXT_PUBLIC_MAP_STYLE_URL` (a
+MapLibre style URL, e.g. MapTiler or Stadia) and `GEOCODER_URL` in Vercel.
 
 ## Backups
 

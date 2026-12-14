@@ -2,12 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import type { GeoPoint } from "@/lib/invitation/schema";
+import type { MapPin } from "./OsmMap";
 
 const OsmMap = dynamic(() => import("./OsmMap"), { ssr: false });
 
 /** Loads the map code and tiles only when the map is about to scroll into view. */
-export function LazyOsmMap(props: { point: GeoPoint; label: string; className?: string }) {
+export function LazyOsmMap(props: { pins: MapPin[]; label: string; className?: string }) {
   const holder = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directionLinks } from "./maps";
+import { directionLinks, locationVenues } from "./maps";
 import { toPreview } from "./preview";
 import { newInvitationContent } from "./template";
 
@@ -17,3 +17,28 @@ describe("map links", () => {
     expect(toPreview({ ...content, showAddress: true }, "x", "2027-01-01").venueLocation).toEqual({ lat: 1, lng: 2, zoom: 16 });
   });
 });
+
+describe("location venues", () => {
+  const inv = { venueName: "St. Peter Parish", venueAddress: "Sual, Pangasinan", venueLocation: { lat: 16.06, lng: 120.09, zoom: 16 } };
+
+  it("lists the main venue, labelled only when there are more", () => {
+    expect(locationVenues(inv, { mainLabel: "Ceremony" })).toEqual([
+      expect.objectContaining({ id: "main", label: undefined, name: "St. Peter Parish" }),
+    ]);
+  });
+
+  it("adds the reception after the main venue and skips empty ones", () => {
+    const venues = locationVenues(inv, {
+      mainLabel: "Ceremony",
+      venues: [
+        { id: "v1", label: "Reception", name: "Villa Hall", address: "Alaminos", location: { lat: 16.15, lng: 119.98, zoom: 16 } },
+        { id: "v2", label: "Empty" },
+      ],
+    });
+    expect(venues.map((v) => [v.label, v.name, Boolean(v.pin)])).toEqual([
+      ["Ceremony", "St. Peter Parish", true],
+      ["Reception", "Villa Hall", true],
+    ]);
+  });
+});
+

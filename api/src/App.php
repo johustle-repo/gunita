@@ -462,6 +462,14 @@ final class App
         // the exact spot) for guests.
         if (($content->showAddress ?? true) === false) {
             unset($content->venueAddress, $content->venueLocation, $content->mapUrl);
+            foreach ($content->sections ?? [] as $section) {
+                if (($section->type ?? '') !== 'map' || !isset($section->content->venues) || !is_array($section->content->venues)) {
+                    continue;
+                }
+                foreach ($section->content->venues as $venue) {
+                    unset($venue->address, $venue->location, $venue->mapUrl);
+                }
+            }
         }
         unset($content->showAddress);
         $content->publicId = $row['public_id'];

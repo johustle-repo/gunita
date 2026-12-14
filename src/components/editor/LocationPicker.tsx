@@ -22,6 +22,8 @@ export function LocationPicker({
   mapUrl,
   suggestion,
   onChange,
+  id = "map-search",
+  title = "Map location",
 }: {
   value: GeoPoint | undefined;
   /** The host's map link; its coordinates can become the pin. */
@@ -29,6 +31,9 @@ export function LocationPicker({
   /** Prefills the search box (venue name + address). */
   suggestion: string;
   onChange: (point: GeoPoint | undefined) => void;
+  /** Id of the search box (unique per picker on the page). */
+  id?: string;
+  title?: string;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Result[] | null>(null);
@@ -76,10 +81,10 @@ export function LocationPicker({
         </p>
       ) : null}
       <div>
-        <label htmlFor="map-search" className="text-sm font-medium">
-          Map location
+        <label htmlFor={id} className="text-sm font-medium">
+          {title}
         </label>
-        <p className="text-xs text-ink-soft">Shown on an OpenStreetMap map with Google Maps, Waze and OpenStreetMap direction buttons.</p>
+        <p className="text-xs text-ink-soft">Shown on an up-to-date OpenStreetMap map with Google Maps, Waze and OpenStreetMap direction buttons.</p>
         <form
           className="mt-1.5 flex gap-2"
           onSubmit={(e) => {
@@ -88,7 +93,7 @@ export function LocationPicker({
           }}
         >
           <input
-            id="map-search"
+            id={id}
             value={query}
             placeholder={suggestion || "Venue name or address"}
             onChange={(e) => setQuery(e.target.value)}
@@ -132,7 +137,7 @@ export function LocationPicker({
         )
       ) : null}
 
-      <OsmMap point={value} label="Venue location picker" editable onChange={onChange} className="h-64" />
+      <OsmMap pins={value ? [{ point: value }] : []} label={`${title} picker`} editable onChange={onChange} className="h-64" />
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-soft">
         <span>
           {value ? `Pin: ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — drag it or click the map to adjust.` : "No pin yet — search above or click the map to place it."}

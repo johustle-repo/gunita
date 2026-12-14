@@ -146,6 +146,23 @@ export function applyPdfImport(current: InvitationContent, x: PdfExtraction): { 
     .slice(0, 20);
   if (schedule.length > 0) section("schedule").content = { items: schedule };
 
+  // A part of the day at another venue (e.g. the reception) also goes on the Location section.
+  const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+  const elsewhere = schedule
+    .filter((i) => (i.venueName || i.address) && !same(i.venueName, next.venueName) && !same(i.address, next.venueAddress))
+    .filter((i, n, all) => all.findIndex((j) => same(j.venueName ?? j.address, i.venueName ?? i.address)) === n)
+    .slice(0, 4);
+  if (elsewhere.length > 0) {
+    const s = section("map");
+    if (!s.content.venues?.length) {
+      s.content = {
+        ...s.content,
+        mainLabel: s.content.mainLabel ?? schedule.find((i) => same(i.venueName, next.venueName) || same(i.address, next.venueAddress))?.label,
+        venues: elsewhere.map((i) => ({ id: itemId("v"), label: i.label, name: i.venueName, address: i.address })),
+      };
+    }
+  }
+
   const groups = x.entourage
     .map((g) => {
       const title = short(g.title);

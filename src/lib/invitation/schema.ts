@@ -120,6 +120,17 @@ function build(mode: SchemaMode) {
     answer: reqLong,
   });
 
+  /** Another venue on the Location section, e.g. the reception. */
+  const extraVenue = z.object({
+    id: itemId,
+    /** e.g. "Reception". */
+    label: short.optional(),
+    name: short.optional(),
+    address: short.optional(),
+    location: geoPointSchema.optional(),
+    mapUrl: optionalUrl,
+  });
+
   const base = {
     id: itemId,
     /** Menu + heading label. */
@@ -146,8 +157,12 @@ function build(mode: SchemaMode) {
         note: long.optional(),
         mapPhotoId: itemId.optional(),
         directionsUrl: optionalUrl,
-        /** Show the OpenStreetMap map of the venue pin. */
+        /** Show the OpenStreetMap map of the venue pins. */
         showMap: z.boolean().default(true),
+        /** Label for the main venue (from Details) when there are more, e.g. "Ceremony". */
+        mainLabel: short.optional(),
+        /** More venues, e.g. the reception. */
+        venues: z.array(extraVenue).max(4).optional(),
       }),
     }),
     // A gift note may be empty in a draft; an empty one is simply not shown.
@@ -217,7 +232,7 @@ function build(mode: SchemaMode) {
     sections: z.array(section).max(20),
   });
 
-  return { content, section, photo, scheduleItem, entourageGroup, attireGroup, faqItem };
+  return { content, section, photo, scheduleItem, entourageGroup, attireGroup, faqItem, extraVenue };
 }
 
 const draft = build("draft");
@@ -245,6 +260,7 @@ export type ScheduleItem = z.infer<typeof publish.scheduleItem>;
 export type EntourageGroup = z.infer<typeof publish.entourageGroup>;
 export type AttireGroup = z.infer<typeof publish.attireGroup>;
 export type FaqItem = z.infer<typeof publish.faqItem>;
+export type ExtraVenue = z.infer<typeof publish.extraVenue>;
 export type Photo = z.infer<typeof publish.photo>;
 
 /** Dress samples of an attire group, the older single image first. */

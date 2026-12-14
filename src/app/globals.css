@@ -319,13 +319,39 @@ dialog.inv-modal::backdrop {
   animation: inv-kenburns 9s ease-out forwards;
 }
 
-/* OpenStreetMap pin (Leaflet divIcon): no default white box. */
-.inv-map-pin {
-  background: none;
-  border: 0;
-}
-.leaflet-container {
+/* Venue map (MapLibre): pins in the theme accent, with a label when there are several. */
+.inv-map .maplibregl-map,
+.inv-map.maplibregl-map {
   font-family: inherit;
+}
+.inv-map-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.25));
+}
+.inv-map-pin-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  white-space: nowrap;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  color: var(--ink, #222);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+}
+/* Bigger zoom / full-screen buttons for fingers. */
+.inv-map .maplibregl-ctrl-group button {
+  width: 36px;
+  height: 36px;
 }
 
 /* Sections sheet: slides up from the bottom on phones and tablets. */

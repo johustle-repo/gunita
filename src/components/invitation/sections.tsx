@@ -14,7 +14,8 @@ import {
 import { MonogramSeal, RsvpButton } from "./InvitationShell";
 import { AddToCalendar, CopyText, Countdown } from "./widgets";
 import { LazyOsmMap } from "@/components/maps/LazyOsmMap";
-import { directionLinks, venuePin } from "@/lib/invitation/maps";
+import { directionLinks, locationVenues, type LocationVenue } from "@/lib/invitation/maps";
+import type { MapPin } from "@/components/maps/OsmMap";
 
 export type SectionContext = {
   invitation: PublicInvitation;
@@ -501,80 +502,104 @@ export const mapsScreenId = (sectionId: string) => `${sectionId}-maps`;
 
 /** Whether a Location section has maps to show on their own screen. */
 export function hasMapsScreen(section: SectionOf<"map">, inv: PublicInvitation): boolean {
-  return Boolean(section.content.mapPhotoId) || (Boolean(venuePin(inv)) && (section.content.showMap ?? true));
+  const pinned = locationVenues(inv, section.content).some((v) => v.pin);
+  return Boolean(section.content.mapPhotoId) || (pinned && (section.content.showMap ?? true));
+}
+
+const PinIcon = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  </svg>
+);
+
+/** One venue: label, name, address, then direction buttons (from its pin) or its map link. */
+function VenueBlock({ venue, labels }: { venue: LocationVenue; labels: GuestLabels }) {
+  const links = venue.pin ? directionLinks(venue.pin) : null;
+  return (
+    <div className="flex items-start gap-4">
+      <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
+        <PinIcon />
+      </span>
+      <div className="min-w-0 flex-1">
+        {venue.label ? <p className="text-xs font-semibold tracking-[0.2em] text-accent uppercase">{venue.label}</p> : null}
+        {venue.name ? <p className={`font-display text-2xl break-words ${venue.label ? "mt-1" : ""}`}>{venue.name}</p> : null}
+        {venue.address ? <p className="mt-1 break-words text-ink-soft">{venue.address}</p> : null}
+        {links ? (
+          <div className="mt-4">
+            <p className="text-sm text-ink-soft">{labels.getDirections}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {[
+                ["Google Maps", links.google],
+                ["Waze", links.waze],
+                ["OpenStreetMap", links.osm],
+              ].map(([name, href]) => (
+                <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={pill}>
+                  {name}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {(venue.mapUrl && !links) || venue.address ? (
+          <div className="mt-4 flex flex-wrap items-start gap-x-8 gap-y-3">
+            {venue.mapUrl && !links ? (
+              <a href={venue.mapUrl} target="_blank" rel="noopener noreferrer" className="inv-link">
+                {labels.openMap}
+              </a>
+            ) : null}
+            {venue.address ? <CopyText text={venue.address} labels={labels} /> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /**
- * Location is two screens: the venue details with direction buttons, then the
- * maps (OpenStreetMap and/or the host's map image) on a screen of their own.
+ * Location is two screens: the venues (e.g. ceremony and reception) with
+ * direction buttons, then the maps (OpenStreetMap with every pin and/or the
+ * host's map image) on a screen of their own.
  */
 export function MapSection({ section, ctx }: { section: SectionOf<"map">; ctx: SectionContext }) {
   const { invitation: inv, labels, photos } = ctx;
   const mapPhoto = section.content.mapPhotoId ? photos.get(section.content.mapPhotoId) : undefined;
-  const pin = venuePin(inv);
-  const showMap = Boolean(pin) && (section.content.showMap ?? true);
-  const directions = section.content.directionsUrl || inv.mapUrl;
-  if (!mapPhoto && !directions && !inv.venueAddress && !section.content.note && !pin) return null;
-  const links = pin ? directionLinks(pin) : null;
-  const place = inv.venueName || inv.venueAddress || inv.hostNames;
+  const venues = locationVenues(inv, section.content);
+  const pins: MapPin[] = venues.flatMap((v) => (v.pin ? [{ point: v.pin, label: v.label || v.name }] : []));
+  const showMap = pins.length > 0 && (section.content.showMap ?? true);
+  if (!mapPhoto && venues.length === 0 && !section.content.note) return null;
+  const place = venues.map((v) => v.name || v.address).filter(Boolean).join(" · ") || inv.hostNames;
   const mapsScreen = showMap || Boolean(mapPhoto);
   return (
     <>
       <SectionFrame id={section.id} ctx={ctx} title={section.title} photo={sectionPhoto(ctx, section.heroPhotoId)}>
-        <div className="rounded-3xl border border-line bg-paper p-6 sm:p-8">
-          <div className="flex items-start gap-4">
-            <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
-                <circle cx="12" cy="9.5" r="2.5" />
-              </svg>
-            </span>
-            <div className="min-w-0">
-              {inv.venueName ? <p className="font-display text-2xl">{inv.venueName}</p> : null}
-              {inv.venueAddress ? <p className="mt-1 text-ink-soft">{inv.venueAddress}</p> : null}
-            </div>
+        <div className="rounded-3xl border border-line bg-paper p-5 sm:p-8">
+          <div className="divide-y divide-line">
+            {venues.map((venue) => (
+              <div key={venue.id} className="py-6 first:pt-0 last:pb-0">
+                <VenueBlock venue={venue} labels={labels} />
+              </div>
+            ))}
           </div>
           {section.content.note ? <RichText text={section.content.note} className="mt-6 max-w-xl leading-relaxed" /> : null}
-          {links ? (
+          {mapsScreen ? (
             <div className="mt-6">
-              <p className="text-sm text-ink-soft">{labels.getDirections}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {[
-                  ["Google Maps", links.google],
-                  ["Waze", links.waze],
-                  ["OpenStreetMap", links.osm],
-                ].map(([name, href]) => (
-                  <a key={name} href={href} target="_blank" rel="noopener noreferrer" className={pill}>
-                    {name}
-                  </a>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <div className="mt-6 flex flex-wrap items-start gap-x-8 gap-y-3">
-            {directions && !links ? (
-              <a href={directions} target="_blank" rel="noopener noreferrer" className="inv-link">
-                {labels.openMap}
-              </a>
-            ) : null}
-            {inv.venueAddress ? <CopyText text={inv.venueAddress} labels={labels} /> : null}
-            {mapsScreen ? (
               <a href={`#${mapsScreenId(section.id)}`} className="inv-link">
                 {labels.seeMap} ↓
               </a>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </SectionFrame>
 
       {mapsScreen ? (
         <SectionFrame id={mapsScreenId(section.id)} ctx={ctx} title={labels.mapTitle} eyebrow={section.title}>
           <div className="flex flex-col gap-6">
-            {showMap && pin ? (
+            {showMap ? (
               <LazyOsmMap
-                point={pin}
+                pins={pins}
                 label={fill(labels.mapOf, { place })}
-                className={mapPhoto ? "h-[40svh] min-h-64" : "h-[56svh] min-h-72"}
+                className={mapPhoto ? "h-[42svh] min-h-64" : "h-[60svh] min-h-80 sm:h-[56svh]"}
               />
             ) : null}
             {mapPhoto ? (
