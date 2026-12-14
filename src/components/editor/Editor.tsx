@@ -10,13 +10,13 @@ import { EVENT_TYPE_OPTIONS, defaultCelebrationLine } from "@/lib/invitation/eve
 import { THEME_IDS, THEME_INFO } from "@/lib/invitation/themes";
 import { attirePhotoIds, draftContentSchema, type InvitationContent, type Section } from "@/lib/invitation/schema";
 import { Wordmark } from "@/components/brand/Wordmark";
-import { DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
+import { DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, move } from "./fields";
 import { PdfImport } from "./PdfImport";
 import { PhotosPanel } from "./PhotosPanel";
 import { MAX_PHOTOS, uploadPhoto } from "./upload";
 import { PhotoSelect, SectionContentEditor } from "./SectionEditors";
 import { ShareLink } from "./ShareLink";
-import { LocationPicker } from "./LocationPicker";
+import { GoogleMapsLinkField } from "./GoogleMapsLinkField";
 
 type Tab = "details" | "photos" | "rsvp" | "sections";
 type SaveState =
@@ -514,11 +514,11 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                 />
                 <TextField label="Venue name" value={content.venueName} onChange={(v) => set("venueName", v)} />
                 <TextField label="Full address" value={content.venueAddress} onChange={(v) => set("venueAddress", v)} />
-                <LocationPicker
-                  value={content.venueLocation}
-                  mapUrl={content.mapUrl}
-                  suggestion={[content.venueName, content.venueAddress].filter(Boolean).join(", ")}
-                  onChange={(point) => set("venueLocation", point)}
+                <GoogleMapsLinkField
+                  value={{ mapUrl: content.mapUrl, location: content.venueLocation }}
+                  required={content.showAddress ?? true}
+                  mapLabel="Venue location"
+                  onChange={({ mapUrl, location }) => update((c) => ({ ...c, mapUrl: mapUrl ?? "", venueLocation: location }))}
                 />
                 <Toggle
                   label="Show the full address and map to guests"
@@ -526,7 +526,6 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                   checked={content.showAddress ?? true}
                   onChange={(v) => set("showAddress", v)}
                 />
-                <UrlField label="Map link" value={content.mapUrl} onChange={(v) => set("mapUrl", v)} hint="A Google Maps or Waze link for the venue." />
 
                 <fieldset>
                   <legend className="text-sm font-medium">Theme</legend>

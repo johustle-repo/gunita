@@ -56,7 +56,8 @@ export function locationVenues(
     address: inv.venueAddress || undefined,
     // The Details pin, else coordinates in the Details map link or the Location section's directions link.
     pin: venuePin(inv) ?? pinFromMapUrl(content.directionsUrl),
-    mapUrl: content.directionsUrl || inv.mapUrl || undefined,
+    // The Details link first; directionsUrl is an older Location-section field.
+    mapUrl: inv.mapUrl || content.directionsUrl || undefined,
   };
   const hasMain = Boolean(main.name || main.address || main.pin || main.mapUrl);
   return hasMain ? [main, ...extra] : extra;

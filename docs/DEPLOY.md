@@ -132,11 +132,10 @@ TLS, never deletes anything and never touches uploaded photos.
 
 Venue maps are MapLibre vector maps of current OpenStreetMap data from
 OpenFreeMap (https://openfreemap.org, free, no account or API key, refreshed
-weekly), and address search uses Nominatim
-(https://operations.osmfoundation.org/policies/nominatim/). The map is credited,
-search runs only when a host presses Search, at most once per second, and
-results are cached. To change provider, set `NEXT_PUBLIC_MAP_STYLE_URL` (a
-MapLibre style URL, e.g. MapTiler or Stadia) and `GEOCODER_URL` in Vercel.
+weekly), credited on the map. Hosts set each venue by pasting its Google Maps
+link; the pin is read from the link (short maps.app.goo.gl links are opened on
+the server, following Google redirects only). To change map provider, set
+`NEXT_PUBLIC_MAP_STYLE_URL` (a MapLibre style URL, e.g. MapTiler) in Vercel.
 
 ## Backups
 

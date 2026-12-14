@@ -33,7 +33,8 @@ export function describeIssue(path: (string | number)[] | string, content: Invit
     startTime: "Set the start time.",
     endTime: "Check the end time.",
     timezone: "Choose a valid timezone.",
-    mapUrl: "The map link must start with https://",
+    mapUrl: "Check the venue's Google Maps link.",
+    venueLocation: "Paste the venue's Google Maps link in Details.",
     venueName: "Check the venue name.",
     venueAddress: "Check the venue address.",
     welcomeMessage: "The welcome message is too long.",
@@ -69,6 +70,19 @@ export function publishIssues(content: InvitationContent): Issue[] {
   // Rules JSON Schema cannot express; the API checks the same (ContentValidator::rules).
   if (content.eventType === "other" && !content.celebrationName?.trim()) {
     issues.push({ message: "Name your celebration (e.g. “Housewarming”).", tab: "details" });
+  }
+  // Every venue needs its Google Maps location (the API checks the same).
+  if (content.showAddress ?? true) {
+    if (!content.venueLocation) issues.push({ message: "Paste the venue's Google Maps link in Details.", tab: "details" });
+    for (const s of content.sections) {
+      if (s.type !== "map") continue;
+      for (const v of s.content.venues ?? []) {
+        if (!v.location) {
+          const name = v.label?.trim() || v.name?.trim() || "the extra venue";
+          issues.push({ message: `Paste the Google Maps link for ${name} (Location section).`, tab: "sections", sectionId: s.id });
+        }
+      }
+    }
   }
   // Mirrors the API exactly: hidden sections are validated too.
   if (!result.success) {

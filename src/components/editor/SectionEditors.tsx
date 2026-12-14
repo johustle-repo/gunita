@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { attirePhotoIds, type AttireGroup, type ExtraVenue, type Photo, type Section, type SectionOf } from "@/lib/invitation/schema";
 import { shadesOf } from "@/lib/invitation/shades";
 import { itemId } from "@/lib/invitation/template";
-import { LocationPicker } from "./LocationPicker";
+import { GoogleMapsLinkField } from "./GoogleMapsLinkField";
 import { AddButton, DateTimeField, ItemControls, SelectField, TextArea, TextField, Toggle, UrlField, move } from "./fields";
 
 type Update<T extends Section["type"]> = (content: SectionOf<T>["content"]) => void;
@@ -373,7 +373,7 @@ function MapEditor({ section, update, ctx }: { section: SectionOf<"map">; update
   const patch = (i: number, p: Partial<ExtraVenue>) => setVenues(venues.map((v, j) => (j === i ? { ...v, ...p } : v)));
   return (
     <div className="space-y-3">
-      <p className="text-sm text-ink-soft">The main venue name, address and map pin come from the Details tab.</p>
+      <p className="text-sm text-ink-soft">The main venue name, address and Google Maps link are set in the Details tab.</p>
       <Toggle
         label="Show the map"
         hint="Needs a map pin. Every venue with a pin is shown on one map. Direction buttons are shown either way."
@@ -382,7 +382,6 @@ function MapEditor({ section, update, ctx }: { section: SectionOf<"map">; update
       />
       <TextArea label="Directions note" value={c.note} onChange={(v) => update({ ...c, note: v })} />
       <PhotoSelect label="Map image" value={c.mapPhotoId} photos={ctx.photos} onChange={(id) => update({ ...c, mapPhotoId: id })} />
-      <UrlField label="Directions link" value={c.directionsUrl} onChange={(v) => update({ ...c, directionsUrl: v })} hint="Defaults to the map link in Details" />
 
       <div className="space-y-3 border-t border-line pt-4">
         <div>
@@ -415,15 +414,12 @@ function MapEditor({ section, update, ctx }: { section: SectionOf<"map">; update
               <TextField label="Label" value={venue.label} placeholder="Reception" maxLength={120} onChange={(v) => patch(i, { label: v || undefined })} />
               <TextField label="Venue name" value={venue.name} maxLength={120} onChange={(v) => patch(i, { name: v || undefined })} />
               <TextField label="Full address" value={venue.address} maxLength={120} onChange={(v) => patch(i, { address: v || undefined })} />
-              <LocationPicker
-                id={`venue-search-${venue.id}`}
-                title={`${venue.label || "Venue"} map location`}
-                value={venue.location}
-                mapUrl={venue.mapUrl}
-                suggestion={[venue.name, venue.address].filter(Boolean).join(", ")}
-                onChange={(point) => patch(i, { location: point })}
+              <GoogleMapsLinkField
+                required
+                value={{ mapUrl: venue.mapUrl, location: venue.location }}
+                mapLabel={`${venue.label || "Venue"} location`}
+                onChange={({ mapUrl, location }) => patch(i, { mapUrl: mapUrl ?? "", location })}
               />
-              <UrlField label="Map link" value={venue.mapUrl} onChange={(v) => patch(i, { mapUrl: v })} hint="A Google Maps or Waze link for this venue." />
             </div>
           </div>
         ))}
