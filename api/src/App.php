@@ -712,7 +712,7 @@ final class App
         if ($attending === true && (!is_int($partySize) || $partySize < 1 || $partySize > $limit)) {
             $errors['partySize'] = "Must be 1 to $limit";
         }
-        // Names of the people coming along: optional, at most one per extra seat.
+        // Names of the people coming along: required, one per extra seat.
         $companions = $attending === true ? ($body['companions'] ?? []) : [];
         if (!is_array($companions) || array_filter($companions, static fn ($c) => !is_string($c))) {
             $errors['companions'] = 'Invalid names';
@@ -721,8 +721,8 @@ final class App
                 array_map(static fn ($c) => Security::cleanText($c, 120), $companions),
                 static fn ($c) => $c !== '',
             ));
-            if (!isset($errors['partySize']) && $companions && count($companions) > $partySize - 1) {
-                $errors['companions'] = 'More names than seats';
+            if ($attending === true && !isset($errors['partySize']) && count($companions) !== $partySize - 1) {
+                $errors['companions'] = 'One name per companion';
             }
         }
         if ($errors) {

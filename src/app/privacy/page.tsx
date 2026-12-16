@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       </p>
       <h2 className="mt-8 text-lg font-semibold">Guests</h2>
       <p className="mt-2">
-        RSVP answers (name, attendance, party size, and any optional companion names, contact or message) are visible
+        RSVP answers (name, attendance, party size, the names of companions, and any optional contact or message) are visible
         only to the host who created the invitation. They are never shown publicly, sold, or used for ads.
       </p>
       <p className="mt-4">

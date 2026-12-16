@@ -37,7 +37,7 @@ export function RsvpDialog({
   const [attending, setAttending] = useState<"yes" | "no" | "">("");
   // People coming, including the guest; each one after the guest gets a name field.
   const [partySize, setPartySize] = useState(1);
-  const [errors, setErrors] = useState<{ name?: string; attending?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; attending?: string; companions?: string }>({});
   // One key per form fill: a double-click or a retry after a network error
   // cannot create two RSVPs.
   const idempotencyKey = useRef<string | null>(null);
@@ -99,11 +99,16 @@ export function RsvpDialog({
     const nextErrors: typeof errors = {};
     if (!name) nextErrors.name = labels.nameRequired;
     if (!needsName && !attending) nextErrors.attending = labels.attendRequired;
+    // Every person coming along needs a name; none of these fields exist for a party of one.
+    const companions = form.getAll("companion").map((c) => String(c).trim());
+    if (companions.includes("")) nextErrors.companions = labels.companionRequired;
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       const firstInvalid = nextErrors.name
         ? event.currentTarget.querySelector<HTMLElement>("[name=guestName]")
-        : event.currentTarget.querySelector<HTMLElement>("[name=attending]");
+        : nextErrors.attending
+          ? event.currentTarget.querySelector<HTMLElement>("[name=attending]")
+          : event.currentTarget.querySelectorAll<HTMLElement>("[name=companion]")[companions.indexOf("")];
       firstInvalid?.focus();
       return;
     }
@@ -120,7 +125,7 @@ export function RsvpDialog({
       guestName: name,
       attending: attending === "yes",
       partySize: attending === "yes" ? partySize : 0,
-      companions: form.getAll("companion").map((c) => String(c).trim()).filter(Boolean),
+      companions,
       contact: String(form.get("contact") ?? "").trim() || undefined,
       message: String(form.get("message") ?? "").trim() || undefined,
       website: String(form.get("website") ?? ""), // honeypot
@@ -257,7 +262,10 @@ export function RsvpDialog({
                       id={`${formId}-size`}
                       name="partySize"
                       value={partySize}
-                      onChange={(e) => setPartySize(Number(e.target.value))}
+                      onChange={(e) => {
+                        setPartySize(Number(e.target.value));
+                        setErrors((current) => ({ ...current, companions: undefined }));
+                      }}
                       className={field}
                     >
                       {sizes.map((n) => (
@@ -270,7 +278,7 @@ export function RsvpDialog({
                 ) : null}
 
                 {attending === "yes" && partySize > 1 ? (
-                  <fieldset>
+                  <fieldset aria-describedby={errors.companions ? `${formId}-comp-err` : undefined}>
                     <legend className="text-sm font-medium">{labels.companionNames}</legend>
                     {sizes.slice(0, partySize - 1).map((n) => {
                       const label = fill(labels.companionName, { number: String(n) });
@@ -282,10 +290,16 @@ export function RsvpDialog({
                           placeholder={label}
                           maxLength={120}
                           autoComplete="off"
-                          className={field}
+                          required
+                          className={`${field} ${errors.companions ? "invalid:border-red-600" : ""}`}
                         />
                       );
                     })}
+                    {errors.companions ? (
+                      <p id={`${formId}-comp-err`} role="alert" className="mt-1 text-sm text-red-700">
+                        {errors.companions}
+                      </p>
+                    ) : null}
                   </fieldset>
                 ) : null}
 
