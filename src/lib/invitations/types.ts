@@ -36,6 +36,8 @@ export type Rsvp = {
   guestName: string;
   attending: boolean;
   partySize: number;
+  /** Names of the people coming along; can be fewer than partySize - 1. */
+  companions: string[];
   contact: string | null;
   message: string | null;
   /** The response belongs to a guest on the host's list. */

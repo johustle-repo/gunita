@@ -389,6 +389,24 @@ describe("RSVP", () => {
     expect((await rsvp(publicId, { attending: false, partySize: 0 })).status).toBe(201);
   });
 
+  it("keeps the names of companions, up to one per extra seat", async () => {
+    const { id, publicId } = await publishedInvitation(hostA, { rsvp: { enabled: true, partySizeLimit: 4 } });
+    expect((await rsvp(publicId, { guestName: "All named", partySize: 4, companions: ["Niña Reyes", " Ben ", "Lia"] })).status).toBe(201);
+    expect((await rsvp(publicId, { guestName: "Some named", partySize: 4, companions: ["", "Ben"] })).status).toBe(201);
+    expect((await rsvp(publicId, { guestName: "Fewer seats used", partySize: 1 })).status).toBe(201);
+    expect((await rsvp(publicId, { guestName: "Not coming", attending: false, partySize: 0, companions: ["Ben"] })).status).toBe(201);
+    for (const companions of [["Ben", "Lia"], [1], "Ben"]) {
+      expect((await rsvp(publicId, { partySize: 2, companions })).status).toBe(422);
+    }
+    const { rsvps } = (await call(`/v1/invitations/${id}/rsvps`, { session: hostA })).json;
+    expect(Object.fromEntries(rsvps.map((r: Json) => [r.guestName, r.companions]))).toEqual({
+      "All named": ["Niña Reyes", "Ben", "Lia"],
+      "Some named": ["Ben"],
+      "Fewer seats used": [],
+      "Not coming": [],
+    });
+  });
+
   it("silently drops honeypot submissions", async () => {
     const { id, publicId } = await publishedInvitation(hostA);
     expect((await rsvp(publicId, { website: "http://spam.example" })).status).toBe(201);

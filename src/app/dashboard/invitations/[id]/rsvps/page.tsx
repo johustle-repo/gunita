@@ -79,6 +79,9 @@ export default async function RsvpsPage({ params }: PageProps<"/dashboard/invita
                 <tr key={r.id} className="align-top">
                   <td className="px-4 py-3 font-medium">
                     {r.guestName}
+                    {r.companions.length > 0 ? (
+                      <span className="block font-normal text-ink-soft">With {r.companions.join("; ")}</span>
+                    ) : null}
                     {invitation.content.rsvp.guestListOnly && !r.onGuestList ? (
                       <span className="block text-xs font-normal text-ink-soft">Not on your guest list</span>
                     ) : null}

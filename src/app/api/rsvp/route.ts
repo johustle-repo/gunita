@@ -10,6 +10,7 @@ const rsvpInput = z.object({
   guestName: z.string().max(200),
   attending: z.boolean(),
   partySize: z.number().int().min(0).max(20),
+  companions: z.array(z.string().max(200)).max(19).optional(),
   contact: z.string().max(200).optional(),
   message: z.string().max(1000).optional(),
   website: z.string().max(200).optional(),

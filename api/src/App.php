@@ -389,7 +389,7 @@ final class App
     {
         $this->ownedInvitation($user, $id);
         $rows = $this->db->all(
-            'SELECT id, guest_id, guest_name, attending, party_size, contact, message, created_at
+            'SELECT id, guest_id, guest_name, attending, party_size, companions, contact, message, created_at
              FROM rsvps WHERE invitation_id = ? ORDER BY created_at DESC, id DESC',
             [$id],
         );
@@ -398,6 +398,7 @@ final class App
             'guestName' => $row['guest_name'],
             'attending' => (bool) $row['attending'],
             'partySize' => (int) $row['party_size'],
+            'companions' => $row['companions'] === null ? [] : json_decode($row['companions'], true),
             'contact' => $row['contact'],
             'message' => $row['message'],
             'onGuestList' => $row['guest_id'] !== null,
@@ -711,6 +712,19 @@ final class App
         if ($attending === true && (!is_int($partySize) || $partySize < 1 || $partySize > $limit)) {
             $errors['partySize'] = "Must be 1 to $limit";
         }
+        // Names of the people coming along: optional, at most one per extra seat.
+        $companions = $attending === true ? ($body['companions'] ?? []) : [];
+        if (!is_array($companions) || array_filter($companions, static fn ($c) => !is_string($c))) {
+            $errors['companions'] = 'Invalid names';
+        } else {
+            $companions = array_values(array_filter(
+                array_map(static fn ($c) => Security::cleanText($c, 120), $companions),
+                static fn ($c) => $c !== '',
+            ));
+            if (!isset($errors['partySize']) && $companions && count($companions) > $partySize - 1) {
+                $errors['companions'] = 'More names than seats';
+            }
+        }
         if ($errors) {
             throw new HttpError(422, 'Invalid RSVP', ['errors' => $errors]);
         }
@@ -718,9 +732,10 @@ final class App
         $message = Security::cleanText($body['message'] ?? null, 500, true) ?: null;
 
         $insert = fn (?int $guestId) => $this->db->run(
-            'INSERT INTO rsvps (invitation_id, guest_id, idempotency_key, guest_name, attending, party_size, contact, message, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$invitation['id'], $guestId, $key, $name, $attending ? 1 : 0, $attending ? $partySize : 0, $contact, $message, Db::now()],
+            'INSERT INTO rsvps (invitation_id, guest_id, idempotency_key, guest_name, attending, party_size, companions, contact, message, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$invitation['id'], $guestId, $key, $name, $attending ? 1 : 0, $attending ? $partySize : 0,
+                $companions ? json_encode($companions, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) : null, $contact, $message, Db::now()],
         );
         try {
             $insert($guest ? (int) $guest['id'] : null);

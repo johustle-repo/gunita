@@ -11,8 +11,16 @@ export function csvCell(value: string | number | boolean | null | undefined): st
 }
 
 export function rsvpsToCsv(rsvps: Rsvp[]): string {
-  const header = ["Name", "Attending", "Party size", "Contact", "Message", "Received (UTC)"];
-  const rows = rsvps.map((r) => [r.guestName, r.attending ? "Yes" : "No", r.attending ? r.partySize : 0, r.contact, r.message, r.createdAt]);
+  const header = ["Name", "Attending", "Party size", "Companions", "Contact", "Message", "Received (UTC)"];
+  const rows = rsvps.map((r) => [
+    r.guestName,
+    r.attending ? "Yes" : "No",
+    r.attending ? r.partySize : 0,
+    r.companions.join("; "),
+    r.contact,
+    r.message,
+    r.createdAt,
+  ]);
   // BOM so Excel opens UTF-8 names (ñ, é) correctly.
   return "﻿" + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

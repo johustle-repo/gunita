@@ -13,6 +13,7 @@ See `Gunita-Project-Plan.md` for the full product plan.
 - [x] Dashboard, invitation editor (autosave, live preview, photos, sections), publish/share
 - [x] Guest RSVP, host RSVP list, CSV export
 - [x] Guest list (Excel/CSV upload): only listed guests can RSVP, with a number of companions per guest
+- [x] Guests can name the companions coming with them
 - [ ] Social preview images, full privacy/terms, account deletion, launch checks
 
 ## Stack and hosting

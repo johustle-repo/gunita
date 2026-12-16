@@ -35,6 +35,8 @@ export function RsvpDialog({
   const formId = useId();
   const [status, setStatus] = useState<Status>({ kind: "editing" });
   const [attending, setAttending] = useState<"yes" | "no" | "">("");
+  // People coming, including the guest; each one after the guest gets a name field.
+  const [partySize, setPartySize] = useState(1);
   const [errors, setErrors] = useState<{ name?: string; attending?: string }>({});
   // One key per form fill: a double-click or a retry after a network error
   // cannot create two RSVPs.
@@ -48,6 +50,7 @@ export function RsvpDialog({
   const reset = () => {
     setStatus({ kind: "editing" });
     setAttending("");
+    setPartySize(1);
     setErrors({});
     setSeats(null);
     idempotencyKey.current = null;
@@ -116,7 +119,8 @@ export function RsvpDialog({
       idempotencyKey: idempotencyKey.current,
       guestName: name,
       attending: attending === "yes",
-      partySize: attending === "yes" ? Number(form.get("partySize") ?? 1) : 0,
+      partySize: attending === "yes" ? partySize : 0,
+      companions: form.getAll("companion").map((c) => String(c).trim()).filter(Boolean),
       contact: String(form.get("contact") ?? "").trim() || undefined,
       message: String(form.get("message") ?? "").trim() || undefined,
       website: String(form.get("website") ?? ""), // honeypot
@@ -202,6 +206,7 @@ export function RsvpDialog({
                     disabled={status.kind === "sending"}
                     onClick={() => {
                       setSeats(null);
+                      setPartySize(1);
                       setStatus({ kind: "editing" });
                       idempotencyKey.current = null;
                       nameRef.current?.focus();
@@ -248,7 +253,13 @@ export function RsvpDialog({
                     <label htmlFor={`${formId}-size`} className="text-sm font-medium">
                       {labels.partySize}
                     </label>
-                    <select id={`${formId}-size`} name="partySize" defaultValue="1" className={field}>
+                    <select
+                      id={`${formId}-size`}
+                      name="partySize"
+                      value={partySize}
+                      onChange={(e) => setPartySize(Number(e.target.value))}
+                      className={field}
+                    >
                       {sizes.map((n) => (
                         <option key={n} value={n}>
                           {n}
@@ -256,6 +267,26 @@ export function RsvpDialog({
                       ))}
                     </select>
                   </div>
+                ) : null}
+
+                {attending === "yes" && partySize > 1 ? (
+                  <fieldset>
+                    <legend className="text-sm font-medium">{labels.companionNames}</legend>
+                    {sizes.slice(0, partySize - 1).map((n) => {
+                      const label = fill(labels.companionName, { number: String(n) });
+                      return (
+                        <input
+                          key={n}
+                          name="companion"
+                          aria-label={label}
+                          placeholder={label}
+                          maxLength={120}
+                          autoComplete="off"
+                          className={field}
+                        />
+                      );
+                    })}
+                  </fieldset>
                 ) : null}
 
                 {config.askContact ? (
