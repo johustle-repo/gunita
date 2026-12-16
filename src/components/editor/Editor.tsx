@@ -665,19 +665,39 @@ export function Editor({ initial, publicUrl }: { initial: HostInvitation; public
                   value={content.rsvp.deadline}
                   onChange={(v) => setRsvp({ deadline: v })}
                 />
-                <SelectField
-                  label="Most people per response"
-                  hint="Including the guest answering."
-                  value={String(content.rsvp.partySizeLimit ?? 2)}
-                  options={Array.from({ length: 20 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
-                  onChange={(v) => setRsvp({ partySizeLimit: Number(v) })}
+                <Toggle
+                  label="Only guests on my list can RSVP"
+                  hint="Anyone else is told their name isn't on the guest list."
+                  checked={content.rsvp.guestListOnly ?? false}
+                  onChange={(v) => setRsvp({ guestListOnly: v })}
                 />
+                {content.rsvp.guestListOnly ? (
+                  <p className="text-sm text-ink-soft">
+                    Each guest can bring the number of people you set in your{" "}
+                    <Link href={`/dashboard/invitations/${id}/guests`} className="underline">
+                      guest list
+                    </Link>
+                    . Until you add names there, nobody can RSVP.
+                  </p>
+                ) : (
+                  <SelectField
+                    label="Most people per response"
+                    hint="Including the guest answering. To set a number for each guest, use a guest list."
+                    value={String(content.rsvp.partySizeLimit ?? 2)}
+                    options={Array.from({ length: 20 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+                    onChange={(v) => setRsvp({ partySizeLimit: Number(v) })}
+                  />
+                )}
                 <Toggle label="Ask for an email or phone number" checked={content.rsvp.askContact ?? false} onChange={(v) => setRsvp({ askContact: v })} />
                 <Toggle label="Allow a message or dietary note" checked={content.rsvp.askMessage ?? true} onChange={(v) => setRsvp({ askMessage: v })} />
                 <p className="text-sm text-ink-soft">
                   Only you can see responses.{" "}
                   <Link href={`/dashboard/invitations/${id}/rsvps`} className="underline">
                     View RSVPs
+                  </Link>
+                  {" · "}
+                  <Link href={`/dashboard/invitations/${id}/guests`} className="underline">
+                    Guest list
                   </Link>
                 </p>
               </>

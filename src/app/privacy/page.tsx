@@ -25,6 +25,11 @@ export default function PrivacyPage() {
         who created the invitation. They are never shown publicly, sold, or used for ads.
       </p>
       <p className="mt-4">
+        A host can upload a guest list (names and how many people each guest may bring) to limit who can RSVP. Only that
+        host can see the list. Anyone who enters a name is told only whether that name can RSVP, whether it has already
+        replied, and how many seats it has.
+      </p>
+      <p className="mt-4">
         To have your RSVP deleted, contact the invitation&apos;s host. A complete privacy notice will be published
         before the official launch.
       </p>

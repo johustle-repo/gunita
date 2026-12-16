@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { api, ApiError } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
 import { clientIp } from "@/lib/request-ip";
+import { rsvpError } from "./errors";
 
 const rsvpInput = z.object({
   publicId: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
@@ -27,16 +28,6 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {
-    if (error instanceof ApiError) {
-      const messages: Record<number, string> = {
-        404: "This invitation is no longer available.",
-        409: "RSVP is closed for this invitation.",
-        422: "Please check your answers and try again.",
-        429: "Too many responses. Please try again later.",
-      };
-      const status = messages[error.status] ? error.status : 502;
-      return NextResponse.json({ error: messages[status] ?? "Couldn't send. Please try again." }, { status });
-    }
-    throw error;
+    return rsvpError(error);
   }
 }

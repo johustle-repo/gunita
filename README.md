@@ -12,6 +12,7 @@ See `Gunita-Project-Plan.md` for the full product plan.
 - [x] PHP API + MariaDB backend (Hostinger), magic-link sign-in and create account
 - [x] Dashboard, invitation editor (autosave, live preview, photos, sections), publish/share
 - [x] Guest RSVP, host RSVP list, CSV export
+- [x] Guest list (Excel/CSV upload): only listed guests can RSVP, with a number of companions per guest
 - [ ] Social preview images, full privacy/terms, account deletion, launch checks
 
 ## Stack and hosting

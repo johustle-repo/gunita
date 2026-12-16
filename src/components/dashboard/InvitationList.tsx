@@ -139,6 +139,9 @@ export function InvitationList({ cards }: { cards: DashboardCard[] }) {
                 <Link href={`/dashboard/invitations/${inv.id}/rsvps`} className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink/40">
                   RSVPs
                 </Link>
+                <Link href={`/dashboard/invitations/${inv.id}/guests`} className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink/40">
+                  Guest list
+                </Link>
                 {inv.status === "published" ? (
                   <>
                     <a href={inv.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-4 py-2 text-sm hover:border-ink/40">

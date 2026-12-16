@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type Ref } from "react";
-import type { GuestLabels } from "@/lib/invitation/labels";
+import { fill, type GuestLabels } from "@/lib/invitation/labels";
 
 export type RsvpConfig = {
   publicId: string;
@@ -9,6 +9,8 @@ export type RsvpConfig = {
   /** End of the deadline day in the event timezone, as epoch ms. */
   closesAtMs?: number;
   partySizeLimit: number;
+  /** The guest's name is checked against the host's list before the form is shown. */
+  guestListOnly: boolean;
   askContact: boolean;
   askMessage: boolean;
   /** Demo invitations never send anything to the server. */
@@ -37,13 +39,54 @@ export function RsvpDialog({
   // One key per form fill: a double-click or a retry after a network error
   // cannot create two RSVPs.
   const idempotencyKey = useRef<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Guest-list invitations: the seats reserved for the name once it is found.
+  const [seats, setSeats] = useState<number | null>(null);
+  const needsName = config.guestListOnly && seats === null;
+  const maxParty = seats ?? config.partySizeLimit;
 
   const reset = () => {
     setStatus({ kind: "editing" });
     setAttending("");
     setErrors({});
+    setSeats(null);
     idempotencyKey.current = null;
   };
+
+  /** Posts to the server; returns the answer, or shows why it was refused. */
+  async function send(url: string, payload: unknown): Promise<Record<string, unknown> | null> {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const body = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+      if (response.ok) return body;
+      const message =
+        body.code === "not_invited"
+          ? labels.notInvited
+          : body.code === "already_responded"
+            ? labels.alreadyResponded
+            : typeof body.error === "string"
+              ? body.error
+              : labels.submitError;
+      setStatus({ kind: "error", message });
+    } catch {
+      setStatus({ kind: "error", message: labels.submitError });
+    }
+    return null;
+  }
+
+  async function findName(guestName: string) {
+    setStatus({ kind: "sending" });
+    const found = config.demo
+      ? { maxParty: config.partySizeLimit }
+      : await send("/api/rsvp/lookup", { publicId: config.publicId, guestName });
+    if (!found) return;
+    setSeats(Number(found.maxParty) || 1);
+    setStatus({ kind: "editing" });
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,13 +95,18 @@ export function RsvpDialog({
     const name = String(form.get("guestName") ?? "").trim();
     const nextErrors: typeof errors = {};
     if (!name) nextErrors.name = labels.nameRequired;
-    if (!attending) nextErrors.attending = labels.attendRequired;
+    if (!needsName && !attending) nextErrors.attending = labels.attendRequired;
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       const firstInvalid = nextErrors.name
         ? event.currentTarget.querySelector<HTMLElement>("[name=guestName]")
         : event.currentTarget.querySelector<HTMLElement>("[name=attending]");
       firstInvalid?.focus();
+      return;
+    }
+
+    if (needsName) {
+      await findName(name);
       return;
     }
 
@@ -80,24 +128,10 @@ export function RsvpDialog({
       setStatus({ kind: "done", attending: payload.attending });
       return;
     }
-    try {
-      const response = await fetch("/api/rsvp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        setStatus({ kind: "error", message: body?.error ?? labels.submitError });
-        return;
-      }
-      setStatus({ kind: "done", attending: payload.attending });
-    } catch {
-      setStatus({ kind: "error", message: labels.submitError });
-    }
+    if (await send("/api/rsvp", payload)) setStatus({ kind: "done", attending: payload.attending });
   }
 
-  const sizes = Array.from({ length: config.partySizeLimit }, (_, i) => i + 1);
+  const sizes = Array.from({ length: maxParty }, (_, i) => i + 1);
   const field =
     "mt-1.5 block w-full rounded-lg border border-line bg-paper px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft/60 aria-[invalid=true]:border-red-600";
 
@@ -140,81 +174,110 @@ export function RsvpDialog({
                 {labels.guestName}
               </label>
               <input
+                ref={nameRef}
                 id={`${formId}-name`}
                 name="guestName"
                 autoComplete="name"
                 maxLength={120}
                 required
+                readOnly={seats !== null}
                 aria-invalid={errors.name ? true : undefined}
-                aria-describedby={errors.name ? `${formId}-name-err` : undefined}
-                className={field}
+                aria-describedby={errors.name ? `${formId}-name-err` : needsName ? `${formId}-name-hint` : undefined}
+                className={`${field} read-only:bg-paper-warm`}
               />
               {errors.name ? (
                 <p id={`${formId}-name-err`} className="mt-1 text-sm text-red-700">
                   {errors.name}
                 </p>
+              ) : needsName ? (
+                <p id={`${formId}-name-hint`} className="mt-1 text-sm text-ink-soft">
+                  {labels.nameAsInvited}
+                </p>
+              ) : null}
+              {seats !== null ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+                  <p role="status">{seats === 1 ? labels.seatsOne : fill(labels.seatsMany, { count: String(seats) })}</p>
+                  <button
+                    type="button"
+                    disabled={status.kind === "sending"}
+                    onClick={() => {
+                      setSeats(null);
+                      setStatus({ kind: "editing" });
+                      idempotencyKey.current = null;
+                      nameRef.current?.focus();
+                    }}
+                    className="text-accent underline"
+                  >
+                    {labels.changeName}
+                  </button>
+                </div>
               ) : null}
             </div>
 
-            <fieldset aria-describedby={errors.attending ? `${formId}-att-err` : undefined}>
-              <legend className="text-sm font-medium">{labels.attending}</legend>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {(["yes", "no"] as const).map((value) => (
-                  <label
-                    key={value}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3.5 py-3 has-[:checked]:border-accent has-[:checked]:bg-paper-warm"
-                  >
-                    <input
-                      type="radio"
-                      name="attending"
-                      value={value}
-                      checked={attending === value}
-                      onChange={() => setAttending(value)}
-                      className="accent-[var(--accent)]"
-                    />
-                    <span>{value === "yes" ? labels.attendYes : labels.attendNo}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.attending ? (
-                <p id={`${formId}-att-err`} className="mt-1 text-sm text-red-700">
-                  {errors.attending}
-                </p>
-              ) : null}
-            </fieldset>
+            {needsName ? null : (
+              <>
+                <fieldset aria-describedby={errors.attending ? `${formId}-att-err` : undefined}>
+                  <legend className="text-sm font-medium">{labels.attending}</legend>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {(["yes", "no"] as const).map((value) => (
+                      <label
+                        key={value}
+                        className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3.5 py-3 has-[:checked]:border-accent has-[:checked]:bg-paper-warm"
+                      >
+                        <input
+                          type="radio"
+                          name="attending"
+                          value={value}
+                          checked={attending === value}
+                          onChange={() => setAttending(value)}
+                          className="accent-[var(--accent)]"
+                        />
+                        <span>{value === "yes" ? labels.attendYes : labels.attendNo}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {errors.attending ? (
+                    <p id={`${formId}-att-err`} className="mt-1 text-sm text-red-700">
+                      {errors.attending}
+                    </p>
+                  ) : null}
+                </fieldset>
 
-            {attending === "yes" && config.partySizeLimit > 1 ? (
-              <div>
-                <label htmlFor={`${formId}-size`} className="text-sm font-medium">
-                  {labels.partySize}
-                </label>
-                <select id={`${formId}-size`} name="partySize" defaultValue="1" className={field}>
-                  {sizes.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
+                {attending === "yes" && maxParty > 1 ? (
+                  <div>
+                    <label htmlFor={`${formId}-size`} className="text-sm font-medium">
+                      {labels.partySize}
+                    </label>
+                    <select id={`${formId}-size`} name="partySize" defaultValue="1" className={field}>
+                      {sizes.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
 
-            {config.askContact ? (
-              <div>
-                <label htmlFor={`${formId}-contact`} className="text-sm font-medium">
-                  {labels.contact}
-                </label>
-                <input id={`${formId}-contact`} name="contact" maxLength={120} autoComplete="email" className={field} />
-              </div>
-            ) : null}
+                {config.askContact ? (
+                  <div>
+                    <label htmlFor={`${formId}-contact`} className="text-sm font-medium">
+                      {labels.contact}
+                    </label>
+                    <input id={`${formId}-contact`} name="contact" maxLength={120} autoComplete="email" className={field} />
+                  </div>
+                ) : null}
 
-            {config.askMessage ? (
-              <div>
-                <label htmlFor={`${formId}-msg`} className="text-sm font-medium">
-                  {labels.note}
-                </label>
-                <textarea id={`${formId}-msg`} name="message" rows={3} maxLength={500} className={field} />
-              </div>
-            ) : null}
+                {config.askMessage ? (
+                  <div>
+                    <label htmlFor={`${formId}-msg`} className="text-sm font-medium">
+                      {labels.note}
+                    </label>
+                    <textarea id={`${formId}-msg`} name="message" rows={3} maxLength={500} className={field} />
+                  </div>
+                ) : null}
+
+              </>
+            )}
 
             {/* Honeypot: hidden from people and assistive tech; bots tend to fill it. */}
             <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -237,7 +300,15 @@ export function RsvpDialog({
               disabled={status.kind === "sending"}
               className="w-full rounded-full bg-[#141922] px-6 py-3 font-semibold text-white hover:bg-black disabled:opacity-60"
             >
-              {status.kind === "sending" ? labels.submitting : status.kind === "error" ? labels.retry : labels.submit}
+              {status.kind === "sending"
+                ? needsName
+                  ? labels.findingName
+                  : labels.submitting
+                : needsName
+                  ? labels.findName
+                  : status.kind === "error"
+                    ? labels.retry
+                    : labels.submit}
             </button>
           </form>
         )}

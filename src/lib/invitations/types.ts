@@ -38,8 +38,23 @@ export type Rsvp = {
   partySize: number;
   contact: string | null;
   message: string | null;
+  /** The response belongs to a guest on the host's list. */
+  onGuestList: boolean;
   createdAt: string;
 };
+
+/** Someone on the host's guest list. */
+export type Guest = {
+  id: number;
+  name: string;
+  /** People this guest may bring, not counting the guest. */
+  canBring: number;
+  response: { attending: boolean; partySize: number } | null;
+};
+
+export type GuestImportResult =
+  | { ok: true; added: number; updated: number; repeated: string[] }
+  | { ok: false; message: string };
 
 export type FieldErrors = Record<string, string>;
 

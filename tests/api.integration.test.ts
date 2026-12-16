@@ -413,3 +413,132 @@ describe("RSVP", () => {
     expect(statuses[10]).toBe(429);
   });
 });
+
+describe("guest list", () => {
+  const listOnly = { rsvp: { enabled: true, partySizeLimit: 2, guestListOnly: true } };
+  const importList = (id: number, guests: Json[], session = hostA) => call(`/v1/invitations/${id}/guests`, { method: "POST", session, body: { guests } });
+  const guestsOf = async (id: number) => (await call(`/v1/invitations/${id}/guests`, { session: hostA })).json.guests as Json[];
+  const lookup = (publicId: string, guestName: string, clientIp = testIp()) =>
+    call("/v1/public/rsvps/lookup", { method: "POST", body: { publicId, guestName, clientIp } });
+  const rsvp = (publicId: string, guestName: string, partySize = 1, extra: Json = {}) =>
+    call("/v1/public/rsvps", {
+      method: "POST",
+      body: { publicId, idempotencyKey: randomUUID(), guestName, attending: true, partySize, clientIp: testIp(), ...extra },
+    });
+
+  it("lets only listed guests RSVP, each up to their own number", async () => {
+    const { id, publicId } = await publishedInvitation(hostA, listOnly);
+    expect((await rsvp(publicId, "Juan dela Cruz")).status).toBe(403); // empty list: nobody
+    const imported = await importList(id, [
+      { name: "DELA CRUZ, Juan P.", canBring: 3 },
+      { name: "Niña Reyes", canBring: 0 },
+    ]);
+    expect(imported.json).toEqual({ added: 2, updated: 0, repeated: [] });
+
+    const stranger = await rsvp(publicId, "Pedro Santos");
+    expect(stranger.status).toBe(403);
+    expect(stranger.json.code).toBe("not_invited");
+    expect((await lookup(publicId, "Pedro Santos")).status).toBe(403);
+
+    expect((await lookup(publicId, "juan de la cruz")).json).toEqual({ maxParty: 4 });
+    expect((await rsvp(publicId, "Juan dela Cruz", 5)).status).toBe(422);
+    expect((await rsvp(publicId, "Juan dela Cruz", 4)).status).toBe(201); // above the general limit of 2
+    expect((await rsvp(publicId, "nina reyes", 2)).status).toBe(422);
+    expect((await rsvp(publicId, "nina reyes", 1)).status).toBe(201);
+
+    expect((await guestsOf(id)).map((g) => [g.name, g.response.partySize])).toEqual([
+      ["DELA CRUZ, Juan P.", 4],
+      ["Niña Reyes", 1],
+    ]);
+    // The list never reaches the public page.
+    expect(JSON.stringify((await call(`/v1/public/invitations/${publicId}`)).json)).not.toContain("DELA CRUZ");
+  });
+
+  it("accepts one response per guest, until the host deletes it", async () => {
+    const { id, publicId } = await publishedInvitation(hostA, listOnly);
+    await importList(id, [{ name: "Ana Reyes", canBring: 1 }]);
+    const key = randomUUID();
+    expect((await rsvp(publicId, "Ana Reyes", 2, { idempotencyKey: key })).status).toBe(201);
+    expect((await rsvp(publicId, "Ana Reyes", 2, { idempotencyKey: key })).json.duplicate).toBe(true); // retry
+    const again = await rsvp(publicId, "ANA REYES");
+    expect([again.status, again.json.code]).toEqual([409, "already_responded"]);
+    expect((await lookup(publicId, "Ana Reyes")).json.code).toBe("already_responded");
+    const [{ id: rsvpId }] = (await call(`/v1/invitations/${id}/rsvps`, { session: hostA })).json.rsvps;
+    await call(`/v1/invitations/${id}/rsvps/${rsvpId}`, { method: "DELETE", session: hostA });
+    expect((await rsvp(publicId, "Ana Reyes")).status).toBe(201);
+  });
+
+  it("does not guess between two similar names", async () => {
+    const { id, publicId } = await publishedInvitation(hostA, listOnly);
+    await importList(id, [
+      { name: "Maria A. Santos", canBring: 1 },
+      { name: "Maria B. Santos", canBring: 2 },
+    ]);
+    expect((await lookup(publicId, "Maria Santos")).status).toBe(403);
+    expect((await lookup(publicId, "Maria B Santos")).json.maxParty).toBe(3);
+  });
+
+  it("updates numbers when the list is uploaded again, and keeps responses connected", async () => {
+    const { id, publicId } = await publishedInvitation(hostA); // open to anyone
+    expect((await rsvp(publicId, "Ana Reyes", 2)).status).toBe(201); // before the list exists
+    await importList(id, [{ name: "Ana Reyes", canBring: 1 }]);
+    const again = await importList(id, [
+      { name: "ana reyes", canBring: 4 },
+      { name: "Ben Cruz", canBring: 0 },
+      { name: "Ben Cruz", canBring: 2 },
+    ]);
+    expect(again.json).toEqual({ added: 1, updated: 1, repeated: ["Ben Cruz"] });
+    expect((await guestsOf(id)).map((g) => [g.name, g.canBring, g.response?.partySize])).toEqual([
+      ["ana reyes", 4, 2],
+      ["Ben Cruz", 2, undefined],
+    ]);
+    // An open invitation still accepts anyone, and the same name twice.
+    expect((await rsvp(publicId, "Pedro Santos")).status).toBe(201);
+    expect((await rsvp(publicId, "Ana Reyes")).status).toBe(201);
+
+    // Clearing the list keeps responses; uploading it again reconnects them.
+    expect((await call(`/v1/invitations/${id}/guests`, { method: "DELETE", session: hostA })).status).toBe(204);
+    expect((await call(`/v1/invitations/${id}/rsvps`, { session: hostA })).json.rsvps).toHaveLength(3);
+    await importList(id, [{ name: "Ana Reyes", canBring: 1 }]);
+    expect((await guestsOf(id))[0].response).not.toBeNull();
+  });
+
+  it("validates rows, and saves nothing when one is wrong", async () => {
+    const { id } = await publishedInvitation(hostA);
+    const ok = { name: "Ana", canBring: 1 };
+    for (const bad of [{ name: " ", canBring: 1 }, { name: "Ben", canBring: 20 }, { name: "Ben", canBring: -1 }, { name: "Ben", canBring: "2" }, "Ben"]) {
+      expect((await importList(id, [ok, bad as Json])).status).toBe(422);
+    }
+    expect((await importList(id, Array.from({ length: 1001 }, (_, i) => ({ name: `Guest ${i}`, canBring: 0 })))).status).toBe(422);
+    expect(await guestsOf(id)).toEqual([]);
+    expect((await importList(id, Array.from({ length: 1000 }, (_, i) => ({ name: `Guest ${i}`, canBring: 0 })))).json.added).toBe(1000);
+    expect((await importList(id, [ok])).status).toBe(422);
+  });
+
+  it("only the owner can see or change the list", async () => {
+    const { id } = await publishedInvitation(hostA);
+    const other = await publishedInvitation(hostB);
+    await importList(id, [{ name: "Ana Reyes", canBring: 1 }]);
+    const [{ id: guestId }] = await guestsOf(id);
+    const base = `/v1/invitations/${id}/guests`;
+    expect((await call(base, { session: hostB })).status).toBe(404);
+    expect((await importList(id, [{ name: "X", canBring: 1 }], hostB)).status).toBe(404);
+    expect((await call(base, { method: "DELETE", session: hostB })).status).toBe(404);
+    for (const path of [`${base}/${guestId}`, `/v1/invitations/${other.id}/guests/${guestId}`]) {
+      expect((await call(path, { method: "PUT", session: hostB, body: { canBring: 9 } })).status).toBe(404);
+      expect((await call(path, { method: "DELETE", session: hostB })).status).toBe(404);
+    }
+    expect((await call(`${base}/${guestId}`, { method: "PUT", session: hostA, body: { canBring: 5 } })).status).toBe(204);
+    expect((await guestsOf(id))[0].canBring).toBe(5);
+    expect((await call(`${base}/${guestId}`, { method: "DELETE", session: hostA })).status).toBe(204);
+    expect(await guestsOf(id)).toEqual([]);
+  });
+
+  it("rate-limits name guessing", async () => {
+    const { publicId } = await publishedInvitation(hostA, listOnly);
+    const statuses: number[] = [];
+    for (let i = 0; i < 21; i++) statuses.push((await lookup(publicId, `Guess ${i}`, "192.0.2.88")).status);
+    expect(statuses[19]).toBe(403);
+    expect(statuses[20]).toBe(429);
+  });
+});

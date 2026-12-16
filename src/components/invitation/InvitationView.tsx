@@ -107,6 +107,7 @@ export function InvitationView({ invitation, demo = false }: { invitation: Publi
           enabled: invitation.rsvp.enabled,
           closesAtMs: invitation.rsvp.deadline ? rsvpDeadlineMs(invitation.rsvp.deadline, invitation.timezone) : undefined,
           partySizeLimit: invitation.rsvp.partySizeLimit,
+          guestListOnly: invitation.rsvp.guestListOnly ?? false,
           askContact: invitation.rsvp.askContact,
           askMessage: invitation.rsvp.askMessage,
           demo,

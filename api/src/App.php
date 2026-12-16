@@ -16,6 +16,9 @@ final class App
     private const SESSION_TTL = 30 * 86400;
     private const LOGIN_TOKEN_TTL = 15 * 60;
     private const MAX_PHOTOS = 20;
+    private const MAX_GUESTS = 1000;
+    /** Most people a guest may bring, not counting the guest. */
+    private const MAX_CAN_BRING = 19;
 
     private readonly Db $db;
     private readonly RateLimiter $limiter;
@@ -59,6 +62,7 @@ final class App
             ['GET', "#^/v1/health$#", fn () => Response::json(['ok' => true])],
             ['GET', "#^/v1/public/invitations/$seg$#", fn ($id) => $this->publicInvitation($id)],
             ['POST', "#^/v1/public/rsvps$#", fn () => $this->submitRsvp($r)],
+            ['POST', "#^/v1/public/rsvps/lookup$#", fn () => $this->lookupGuest($r)],
             ['POST', "#^/v1/auth/request-link$#", fn () => $this->requestLink($r)],
             ['POST', "#^/v1/auth/verify$#", fn () => $this->verifyLink($r)],
             ['POST', "#^/v1/auth/logout$#", fn () => $this->logout($r)],
@@ -71,6 +75,11 @@ final class App
             ['POST', "#^/v1/invitations/$num/(publish|unpublish|archive)$#", fn ($id, $action) => $this->changeStatus($this->requireUser($r), (int) $id, $action)],
             ['GET', "#^/v1/invitations/$num/rsvps$#", fn ($id) => $this->listRsvps($this->requireUser($r), (int) $id)],
             ['DELETE', "#^/v1/invitations/$num/rsvps/$num$#", fn ($id, $rid) => $this->deleteRsvp($this->requireUser($r), (int) $id, (int) $rid)],
+            ['GET', "#^/v1/invitations/$num/guests$#", fn ($id) => $this->listGuests($this->requireUser($r), (int) $id)],
+            ['POST', "#^/v1/invitations/$num/guests$#", fn ($id) => $this->importGuests($r, $this->requireUser($r), (int) $id)],
+            ['DELETE', "#^/v1/invitations/$num/guests$#", fn ($id) => $this->clearGuests($this->requireUser($r), (int) $id)],
+            ['PUT', "#^/v1/invitations/$num/guests/$num$#", fn ($id, $gid) => $this->updateGuest($r, $this->requireUser($r), (int) $id, (int) $gid)],
+            ['DELETE', "#^/v1/invitations/$num/guests/$num$#", fn ($id, $gid) => $this->deleteGuest($this->requireUser($r), (int) $id, (int) $gid)],
             ['POST', "#^/v1/invitations/$num/photos$#", fn ($id) => $this->uploadPhoto($r, $this->requireUser($r), (int) $id)],
             ['DELETE', "#^/v1/invitations/$num/photos/$seg$#", fn ($id, $key) => $this->deletePhoto($this->requireUser($r), (int) $id, $key)],
         ];
@@ -380,7 +389,7 @@ final class App
     {
         $this->ownedInvitation($user, $id);
         $rows = $this->db->all(
-            'SELECT id, guest_name, attending, party_size, contact, message, created_at
+            'SELECT id, guest_id, guest_name, attending, party_size, contact, message, created_at
              FROM rsvps WHERE invitation_id = ? ORDER BY created_at DESC, id DESC',
             [$id],
         );
@@ -391,6 +400,7 @@ final class App
             'partySize' => (int) $row['party_size'],
             'contact' => $row['contact'],
             'message' => $row['message'],
+            'onGuestList' => $row['guest_id'] !== null,
             'createdAt' => self::iso($row['created_at']),
         ], $rows)]);
     }
@@ -403,6 +413,136 @@ final class App
             throw new HttpError(404, 'Not found');
         }
         return Response::noContent();
+    }
+
+    // ------------------------------------------------------------------ host: guest list
+
+    private function listGuests(array $user, int $id): Response
+    {
+        $this->ownedInvitation($user, $id);
+        $rows = $this->db->all(
+            'SELECT g.id, g.name, g.can_bring, r.attending, r.party_size
+             FROM guests g LEFT JOIN rsvps r ON r.guest_id = g.id
+             WHERE g.invitation_id = ? ORDER BY g.name, g.id',
+            [$id],
+        );
+        return Response::json(['guests' => array_map(fn ($row) => [
+            'id' => (int) $row['id'],
+            'name' => $row['name'],
+            'canBring' => (int) $row['can_bring'],
+            'response' => $row['attending'] === null ? null : [
+                'attending' => (bool) $row['attending'],
+                'partySize' => (int) $row['party_size'],
+            ],
+        ], $rows)]);
+    }
+
+    /**
+     * Adds guests to the list. A name already on it gets the new number, so
+     * the host can upload a corrected list again. Nothing is saved when any
+     * row is invalid.
+     */
+    private function importGuests(Request $r, array $user, int $id): Response
+    {
+        $this->ownedInvitation($user, $id);
+        $input = $r->json()['guests'] ?? null;
+        if (!is_array($input) || !array_is_list($input) || $input === []) {
+            throw new HttpError(422, 'No guests to add');
+        }
+        if (count($input) > self::MAX_GUESTS) {
+            throw new HttpError(422, 'Guest list limit reached', ['limit' => self::MAX_GUESTS]);
+        }
+        $guests = [];
+        $repeated = [];
+        foreach ($input as $i => $row) {
+            $name = Security::cleanText(is_array($row) ? $row['name'] ?? null : null, 120);
+            $key = GuestName::key($name);
+            $canBring = self::canBring(is_array($row) ? $row['canBring'] ?? null : null);
+            if ($key === '' || $canBring === null) {
+                throw new HttpError(422, 'Invalid guest', ['row' => $i]);
+            }
+            if (isset($guests[$key])) {
+                $repeated[] = $name;
+            }
+            $guests[$key] = [$name, $canBring];
+        }
+
+        $known = array_column($this->db->all('SELECT name_key FROM guests WHERE invitation_id = ?', [$id]), 'name_key', 'name_key');
+        $added = count(array_diff_key($guests, $known));
+        if (count($known) + $added > self::MAX_GUESTS) {
+            throw new HttpError(422, 'Guest list limit reached', ['limit' => self::MAX_GUESTS]);
+        }
+        $pdo = $this->db->pdo();
+        $pdo->beginTransaction();
+        try {
+            $insert = $pdo->prepare(
+                'INSERT INTO guests (invitation_id, name, name_key, loose_key, can_bring, created_at) VALUES (?, ?, ?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE name = VALUES(name), can_bring = VALUES(can_bring)',
+            );
+            foreach ($guests as $key => [$name, $canBring]) {
+                $insert->execute([$id, $name, (string) $key, GuestName::looseKey($name), $canBring, Db::now()]);
+            }
+            $this->linkResponses($id);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        return Response::json(['added' => $added, 'updated' => count($guests) - $added, 'repeated' => $repeated]);
+    }
+
+    /**
+     * Connects responses without a guest (sent before the list was uploaded,
+     * or whose guest was removed) to guests of the same name, so nobody is
+     * counted twice. The newest response wins.
+     */
+    private function linkResponses(int $id): void
+    {
+        $rows = $this->db->all(
+            'SELECT id, guest_name FROM rsvps WHERE invitation_id = ? AND guest_id IS NULL ORDER BY created_at DESC, id DESC',
+            [$id],
+        );
+        foreach ($rows as $row) {
+            $guest = $this->findGuest($id, $row['guest_name']);
+            if ($guest && !$this->db->one('SELECT id FROM rsvps WHERE guest_id = ?', [$guest['id']])) {
+                $this->db->run('UPDATE rsvps SET guest_id = ? WHERE id = ?', [$guest['id'], $row['id']]);
+            }
+        }
+    }
+
+    private function updateGuest(Request $r, array $user, int $id, int $guestId): Response
+    {
+        $this->ownedInvitation($user, $id);
+        $canBring = self::canBring($r->json()['canBring'] ?? null);
+        if ($canBring === null) {
+            throw new HttpError(422, 'Invalid guest');
+        }
+        if (!$this->db->one('SELECT id FROM guests WHERE id = ? AND invitation_id = ?', [$guestId, $id])) {
+            throw new HttpError(404, 'Not found');
+        }
+        $this->db->run('UPDATE guests SET can_bring = ? WHERE id = ? AND invitation_id = ?', [$canBring, $guestId, $id]);
+        return Response::noContent();
+    }
+
+    private function deleteGuest(array $user, int $id, int $guestId): Response
+    {
+        $this->ownedInvitation($user, $id);
+        if ($this->db->run('DELETE FROM guests WHERE id = ? AND invitation_id = ?', [$guestId, $id])->rowCount() !== 1) {
+            throw new HttpError(404, 'Not found');
+        }
+        return Response::noContent();
+    }
+
+    private function clearGuests(array $user, int $id): Response
+    {
+        $this->ownedInvitation($user, $id);
+        $this->db->run('DELETE FROM guests WHERE invitation_id = ?', [$id]);
+        return Response::noContent();
+    }
+
+    private static function canBring(mixed $value): ?int
+    {
+        return is_int($value) && $value >= 0 && $value <= self::MAX_CAN_BRING ? $value : null;
     }
 
     // ------------------------------------------------------------------ host: photos
@@ -476,22 +616,67 @@ final class App
         return Response::json(['invitation' => $content]);
     }
 
-    private function submitRsvp(Request $r): Response
+    /**
+     * The published invitation a guest is answering, or an error.
+     * @return array<string,mixed>
+     */
+    private function rsvpInvitation(string $publicId): array
     {
-        $body = $r->json();
-        $publicId = (string) ($body['publicId'] ?? '');
-        $key = (string) ($body['idempotencyKey'] ?? '');
-        if (!preg_match('/^[A-Za-z0-9_-]{22}$/', $publicId) || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $key)) {
+        if (!preg_match('/^[A-Za-z0-9_-]{22}$/', $publicId)) {
             throw new HttpError(400, 'Invalid request');
         }
         $invitation = $this->db->one(
-            "SELECT id, timezone, rsvp_enabled, rsvp_deadline, party_size_limit
+            "SELECT id, timezone, rsvp_enabled, rsvp_deadline, party_size_limit,
+                    COALESCE(JSON_UNQUOTE(JSON_EXTRACT(content, '$.rsvp.guestListOnly')) = 'true', 0) AS guest_list_only
              FROM invitations WHERE public_id = ? AND status = 'published'",
             [$publicId],
         );
         if (!$invitation) {
             throw new HttpError(404, 'Not found');
         }
+        return $invitation;
+    }
+
+    private static function requireRsvpOpen(array $invitation): void
+    {
+        if (!$invitation['rsvp_enabled'] || self::deadlinePassed($invitation['rsvp_deadline'], $invitation['timezone'])) {
+            throw new HttpError(409, 'RSVP is closed for this invitation.', ['code' => 'closed']);
+        }
+    }
+
+    /**
+     * Guest-list invitations: checks the typed name before showing the form,
+     * and tells the guest how many people their party may have. It answers
+     * only about that one name and never returns names from the list.
+     */
+    private function lookupGuest(Request $r): Response
+    {
+        $body = $r->json();
+        $invitation = $this->rsvpInvitation((string) ($body['publicId'] ?? ''));
+        $ip = $this->ipKey($body['clientIp'] ?? null);
+        if (!$this->limiter->hit("lookup-ip:$ip:{$invitation['id']}", 20, 600) || !$this->limiter->hit("lookup-inv:{$invitation['id']}", 600, 3600)) {
+            throw new HttpError(429, 'Too many attempts. Please try again later.');
+        }
+        self::requireRsvpOpen($invitation);
+        if (!$invitation['guest_list_only']) {
+            return Response::json(['maxParty' => (int) $invitation['party_size_limit']]);
+        }
+        $guest = $this->findGuest((int) $invitation['id'], Security::cleanText($body['guestName'] ?? null, 120))
+            ?? throw self::notInvited();
+        if ($this->db->one('SELECT id FROM rsvps WHERE guest_id = ?', [$guest['id']])) {
+            throw self::alreadyResponded();
+        }
+        return Response::json(['maxParty' => (int) $guest['can_bring'] + 1]);
+    }
+
+    private function submitRsvp(Request $r): Response
+    {
+        $body = $r->json();
+        $key = strtolower((string) ($body['idempotencyKey'] ?? ''));
+        if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $key)) {
+            throw new HttpError(400, 'Invalid request');
+        }
+        $invitation = $this->rsvpInvitation((string) ($body['publicId'] ?? ''));
 
         $ip = $this->ipKey($body['clientIp'] ?? null);
         if (!$this->limiter->hit("rsvp-ip:$ip:{$invitation['id']}", 10, 600) || !$this->limiter->hit("rsvp-inv:{$invitation['id']}", 300, 3600)) {
@@ -502,13 +687,19 @@ final class App
         if (trim((string) ($body['website'] ?? '')) !== '') {
             return Response::json(['ok' => true], 201);
         }
-        if (!$invitation['rsvp_enabled'] || self::deadlinePassed($invitation['rsvp_deadline'], $invitation['timezone'])) {
-            throw new HttpError(409, 'RSVP is closed for this invitation.');
-        }
+        self::requireRsvpOpen($invitation);
 
         $name = Security::cleanText($body['guestName'] ?? null, 120);
+        $listOnly = (bool) $invitation['guest_list_only'];
+        $guest = $name === '' ? null : $this->findGuest((int) $invitation['id'], $name);
+        if ($listOnly && $name !== '') {
+            if (!$guest) {
+                throw self::notInvited();
+            }
+            $name = $guest['name'];
+        }
         $attending = $body['attending'] ?? null;
-        $limit = (int) $invitation['party_size_limit'];
+        $limit = $listOnly && $guest ? (int) $guest['can_bring'] + 1 : (int) $invitation['party_size_limit'];
         $partySize = $body['partySize'] ?? null;
         $errors = [];
         if ($name === '') {
@@ -526,20 +717,60 @@ final class App
         $contact = Security::cleanText($body['contact'] ?? null, 120) ?: null;
         $message = Security::cleanText($body['message'] ?? null, 500, true) ?: null;
 
+        $insert = fn (?int $guestId) => $this->db->run(
+            'INSERT INTO rsvps (invitation_id, guest_id, idempotency_key, guest_name, attending, party_size, contact, message, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$invitation['id'], $guestId, $key, $name, $attending ? 1 : 0, $attending ? $partySize : 0, $contact, $message, Db::now()],
+        );
         try {
-            $this->db->run(
-                'INSERT INTO rsvps (invitation_id, idempotency_key, guest_name, attending, party_size, contact, message, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                [$invitation['id'], strtolower($key), $name, $attending ? 1 : 0, $attending ? $partySize : 0, $contact, $message, Db::now()],
-            );
+            $insert($guest ? (int) $guest['id'] : null);
         } catch (\PDOException $e) {
             if (!Db::isDuplicateKey($e)) {
                 throw $e;
             }
             // Same form submitted again (double click / retry): already recorded.
-            return Response::json(['ok' => true, 'duplicate' => true]);
+            if ($this->db->one('SELECT id FROM rsvps WHERE invitation_id = ? AND idempotency_key = ?', [$invitation['id'], $key])) {
+                return Response::json(['ok' => true, 'duplicate' => true]);
+            }
+            // Otherwise this guest has a response already.
+            if ($listOnly) {
+                throw self::alreadyResponded();
+            }
+            $insert(null);
         }
         return Response::json(['ok' => true], 201);
+    }
+
+    /**
+     * The listed guest with this name. Without an exact match, middle
+     * initials and titles are ignored, as long as only one guest fits.
+     * @return array<string,mixed>|null
+     */
+    private function findGuest(int $invitationId, string $name): ?array
+    {
+        $key = GuestName::key($name);
+        if ($key === '') {
+            return null;
+        }
+        $exact = $this->db->one('SELECT id, name, can_bring FROM guests WHERE invitation_id = ? AND name_key = ?', [$invitationId, $key]);
+        if ($exact) {
+            return $exact;
+        }
+        $similar = $this->db->all(
+            'SELECT id, name, can_bring FROM guests WHERE invitation_id = ? AND loose_key = ? LIMIT 2',
+            [$invitationId, GuestName::looseKey($name)],
+        );
+        return count($similar) === 1 ? $similar[0] : null;
+    }
+
+    private static function notInvited(): HttpError
+    {
+        return new HttpError(403, 'Not on the guest list', ['code' => 'not_invited']);
+    }
+
+    private static function alreadyResponded(): HttpError
+    {
+        return new HttpError(409, 'Already responded', ['code' => 'already_responded']);
     }
 
     // ------------------------------------------------------------------ helpers

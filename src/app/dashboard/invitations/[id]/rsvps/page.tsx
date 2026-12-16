@@ -24,9 +24,12 @@ export default async function RsvpsPage({ params }: PageProps<"/dashboard/invita
         <Link href="/dashboard" className="text-ink-soft hover:text-ink">
           ← <Wordmark className="text-xl" />
         </Link>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href={`/dashboard/invitations/${invitation.id}`} className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper-warm">
             Edit invitation
+          </Link>
+          <Link href={`/dashboard/invitations/${invitation.id}/guests`} className="rounded-full border border-line px-4 py-2 text-sm hover:bg-paper-warm">
+            Guest list
           </Link>
           {rsvps.length > 0 ? (
             <a href={`/dashboard/invitations/${invitation.id}/rsvps.csv`} className="rounded-full bg-ink px-4 py-2 text-sm text-paper hover:opacity-90">
@@ -74,7 +77,12 @@ export default async function RsvpsPage({ params }: PageProps<"/dashboard/invita
             <tbody className="divide-y divide-line">
               {rsvps.map((r) => (
                 <tr key={r.id} className="align-top">
-                  <td className="px-4 py-3 font-medium">{r.guestName}</td>
+                  <td className="px-4 py-3 font-medium">
+                    {r.guestName}
+                    {invitation.content.rsvp.guestListOnly && !r.onGuestList ? (
+                      <span className="block text-xs font-normal text-ink-soft">Not on your guest list</span>
+                    ) : null}
+                  </td>
                   <td className="px-4 py-3">{r.attending ? "Yes" : "No"}</td>
                   <td className="px-4 py-3">{r.attending ? r.partySize : "—"}</td>
                   <td className="px-4 py-3 break-all">{r.contact ?? "—"}</td>

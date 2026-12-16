@@ -125,6 +125,9 @@ TLS, never deletes anything and never touches uploaded photos.
   the new zip in File Manager). Uploaded photos are never touched.
 - Database changes: new numbered files in `api/migrations/`; import only the
   new ones in phpMyAdmin (`dist/database.sql` contains all of them, for a fresh setup).
+- New PHP classes in `api/src/` also need the refreshed `api/vendor/composer/`
+  autoload files (`composer dump-autoload`); `npm run package:api` includes them.
+- Order when a release changes all three: database, then API, then website.
 - Content rules changed in `src/lib/invitation/schema.ts`: run
   `npm run schema:export` and upload `api/schema/`.
 

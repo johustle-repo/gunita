@@ -14,8 +14,8 @@ describe("CSV export", () => {
 
   it("writes a header, UTF-8 BOM and one row per RSVP", () => {
     const csv = rsvpsToCsv([
-      { id: 1, guestName: "Niño", attending: true, partySize: 2, contact: null, message: "Line 1\nLine 2", createdAt: "2027-01-01T00:00:00Z" },
-      { id: 2, guestName: "Ana", attending: false, partySize: 0, contact: "ana@example.com", message: null, createdAt: "2027-01-02T00:00:00Z" },
+      { id: 1, guestName: "Niño", attending: true, partySize: 2, contact: null, message: "Line 1\nLine 2", onGuestList: true, createdAt: "2027-01-01T00:00:00Z" },
+      { id: 2, guestName: "Ana", attending: false, partySize: 0, contact: "ana@example.com", message: null, onGuestList: false, createdAt: "2027-01-02T00:00:00Z" },
     ]);
     expect(csv.startsWith("﻿\"Name\"")).toBe(true);
     expect(csv).toContain('"Niño","Yes","2","","Line 1\nLine 2"');

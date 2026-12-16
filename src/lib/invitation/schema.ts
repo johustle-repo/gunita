@@ -198,6 +198,8 @@ function build(mode: SchemaMode) {
     enabled: z.boolean(),
     deadline: isoDate.optional(),
     partySizeLimit: z.number().int().min(1).max(20).default(2),
+    /** Only guests on the host's list can RSVP, each up to their own limit (partySizeLimit is then unused). */
+    guestListOnly: z.boolean().optional(),
     askContact: z.boolean().default(false),
     askMessage: z.boolean().default(true),
   });
