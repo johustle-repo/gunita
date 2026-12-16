@@ -77,6 +77,11 @@ export function InvitationShell({
   const sheetRef = useRef<HTMLDialogElement>(null);
   const rsvpRef = useRef<HTMLDialogElement>(null);
   const coverRef = useRef<HTMLElement>(null);
+  // Whether every section link fits in the top bar; if not, the menu button replaces them.
+  const [linksFit, setLinksFit] = useState(true);
+  const barNavRef = useRef<HTMLElement>(null);
+  const barLinksRef = useRef<HTMLUListElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   // RSVP closes after the deadline (end of day in the event timezone).
   // The server enforces this too; this only hides the buttons.
@@ -100,6 +105,21 @@ export function InvitationShell({
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, [nav]);
+
+  useEffect(() => {
+    const bar = barNavRef.current;
+    const links = barLinksRef.current;
+    if (!bar || !links) return;
+    const observer = new ResizeObserver(() => {
+      if (bar.clientWidth === 0) return; // small screens always use the button
+      // Count the button's space (and its gap) as free, so the two states don't flip back and forth.
+      const button = menuButtonRef.current?.offsetWidth ?? 0;
+      setLinksFit(links.offsetWidth <= bar.clientWidth + (button ? button + 8 : 0));
+    });
+    observer.observe(bar);
+    observer.observe(links);
+    return () => observer.disconnect();
+  }, []);
 
   // The top bar appears once the cover has scrolled away.
   useEffect(() => {
@@ -152,28 +172,32 @@ export function InvitationShell({
           }`}
           inert={!pastCover}
         >
-          <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:px-6">
+          <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
             <a
               href="#cover"
               onClick={(e) => {
                 e.preventDefault();
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
-              className="flex items-center gap-2.5"
+              className="flex min-w-0 items-center gap-2.5 lg:max-w-[45%] lg:shrink-0"
               aria-label={labels.backToTop}
             >
               <MonogramSeal initials={initials} size="sm" />
-              <span className="font-display hidden text-lg sm:inline">{hostNames}</span>
+              <span className="font-display hidden truncate text-lg sm:block">{hostNames}</span>
             </a>
-            <nav aria-label={labels.sections} className="hidden min-w-0 flex-1 justify-center lg:flex">
-              <ul className="flex gap-1 overflow-x-auto">
+            <nav
+              ref={barNavRef}
+              aria-label={labels.sections}
+              className={`hidden min-w-0 flex-1 justify-center overflow-hidden lg:flex ${linksFit ? "" : "invisible"}`}
+            >
+              <ul ref={barLinksRef} className="flex shrink-0 gap-0.5">
                 {nav.map((item) => (
                   <li key={item.id}>
                     <a
                       href={`#${item.id}`}
                       onClick={goTo(item.id)}
                       aria-current={item.id === activeId ? "location" : undefined}
-                      className="block rounded-full px-3 py-1.5 text-sm whitespace-nowrap text-ink-soft hover:text-ink aria-[current=location]:bg-paper-warm aria-[current=location]:text-ink"
+                      className="block rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap text-ink-soft hover:text-ink aria-[current=location]:bg-paper-warm aria-[current=location]:text-ink"
                     >
                       {item.title}
                     </a>
@@ -181,15 +205,16 @@ export function InvitationShell({
                 ))}
               </ul>
             </nav>
-            <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0">
               <button
+                ref={menuButtonRef}
                 type="button"
                 onClick={() => {
                   sheetRef.current?.showModal();
                   setSheetOpen(true);
                 }}
                 aria-haspopup="dialog"
-                className="rounded-full border border-line px-4 py-1.5 text-sm lg:hidden"
+                className={`rounded-full border border-line px-4 py-1.5 text-sm whitespace-nowrap ${linksFit ? "lg:hidden" : ""}`}
               >
                 {labels.sectionsShort}
               </button>

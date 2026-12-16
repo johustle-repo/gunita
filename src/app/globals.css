@@ -370,6 +370,12 @@ dialog.inv-sheet {
   background: var(--paper);
   color: var(--ink);
 }
+@media (min-width: 1024px) {
+  dialog.inv-sheet {
+    margin: auto auto 0;
+    max-width: 42rem;
+  }
+}
 dialog.inv-sheet::backdrop {
   background: rgba(10, 14, 22, 0.45);
 }
